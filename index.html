@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>社會 4-1：生活的作息 — 課本全重點 3D 沉浸式閱讀</title>
+<style>
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+    touch-action: none;
+  }
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+    background: #0a101d;
+    font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    color: #f6efe2;
+  }
+  #glcanvas { display: block; width: 100%; height: 100%; }
+
+  #launch-screen {
+    position: fixed; inset: 0; z-index: 60;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 20px;
+    background: radial-gradient(circle at 50% 30%, rgba(36, 48, 72, 0.94), rgba(9, 13, 24, 0.98));
+    text-align: center; transition: opacity 0.45s ease;
+  }
+  #launch-screen.hidden { opacity: 0; pointer-events: none; }
+  .launch-badge {
+    font-size: 13px; letter-spacing: 2px; color: #ffd479;
+    border: 1px solid rgba(255, 212, 121, 0.45);
+    padding: 4px 14px; border-radius: 999px; margin-bottom: 12px;
+    background: rgba(255, 212, 121, 0.1);
+  }
+  .launch-title {
+    font-size: clamp(24px, 4.5vw, 40px); font-weight: 800; letter-spacing: 2px;
+    color: #fff6e5; text-shadow: 0 4px 20px rgba(245, 166, 65, 0.45); margin-bottom: 12px;
+  }
+  .launch-intro {
+    max-width: 580px; font-size: clamp(14px, 2.2vw, 16px); line-height: 1.8;
+    color: #e6dfd1; margin-bottom: 14px; background: rgba(15, 22, 36, 0.75);
+    border-left: 4px solid #f5b951; padding: 12px 16px; border-radius: 0 12px 12px 0; text-align: left;
+  }
+  .launch-controls {
+    font-size: 13px; color: #bfd0ea; margin-bottom: 18px; line-height: 1.65;
+    background: rgba(255, 255, 255, 0.05); padding: 8px 14px; border-radius: 10px;
+  }
+  .btn-primary {
+    cursor: pointer; border: none; padding: 12px 28px; font-size: 16px; font-weight: 700;
+    letter-spacing: 1.5px; color: #1f1408;
+    background: linear-gradient(135deg, #ffe08a, #e59437);
+    border-radius: 999px; box-shadow: 0 8px 24px rgba(229, 148, 55, 0.45);
+  }
+  .btn-primary:active { transform: scale(0.96); }
+
+  #fade-overlay {
+    position: fixed; inset: 0; z-index: 55; background: #070b14;
+    opacity: 0; pointer-events: none; transition: opacity 0.35s ease;
+  }
+  #fade-overlay.active { opacity: 1; pointer-events: auto; }
+
+  #hud {
+    position: fixed; top: 12px; left: 12px; right: 12px; z-index: 20;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    pointer-events: none; gap: 8px; flex-wrap: wrap;
+  }
+  .hud-card {
+    background: rgba(12, 18, 30, 0.78); backdrop-filter: blur(6px);
+    border: 1px solid rgba(255, 255, 255, 0.16); border-radius: 12px;
+    padding: 8px 13px; font-size: 13.5px; line-height: 1.5; pointer-events: auto;
+  }
+  .hud-nav-row { display: flex; gap: 5px; margin-top: 6px; flex-wrap: wrap; }
+  .nav-pill {
+    cursor: pointer; background: rgba(255, 255, 255, 0.10); color: #f6efe2;
+    border: 1px solid rgba(255, 212, 121, 0.40); border-radius: 999px;
+    padding: 3px 9px; font-size: 12px; font-weight: 700;
+  }
+  .nav-pill.done { background: rgba(96, 211, 148, 0.25); border-color: #60d394; color: #aef6cf; }
+  .nav-pill.current { background: rgba(255, 212, 121, 0.28); border-color: #ffd479; color: #fff6dc; box-shadow: 0 0 10px rgba(255, 212, 121, 0.45); }
+  #next-step-pill {
+    cursor: pointer; margin-top: 6px; display: inline-block;
+    background: linear-gradient(135deg, #ffe08a, #f09e3e); color: #1f1408;
+    font-size: 13px; font-weight: 800; padding: 5px 12px; border-radius: 999px;
+    box-shadow: 0 4px 14px rgba(240, 158, 62, 0.4); border: none;
+  }
+  #turn-hint {
+    position: fixed; top: 132px; left: 50%; transform: translateX(-50%); z-index: 21;
+    background: rgba(15, 24, 42, 0.88); border: 1.5px solid #ffd479; color: #ffe5a3;
+    padding: 5px 14px; border-radius: 999px; font-size: 13.5px; font-weight: 700;
+    pointer-events: none; display: none; white-space: nowrap;
+  }
+  #toast-hint {
+    position: fixed; bottom: 176px; left: 50%; transform: translateX(-50%); z-index: 40;
+    background: rgba(24, 38, 62, 0.95); border: 1.5px solid #7ee8fa; color: #e8fbff;
+    padding: 8px 18px; border-radius: 999px; font-size: 14px; font-weight: 700;
+    pointer-events: none; opacity: 0; transition: opacity 0.25s ease; white-space: nowrap;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+  #toast-hint.show { opacity: 1; }
+  .hud-act { color: #ffd479; font-weight: 700; font-size: 14px; }
+  .hud-right { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+  .hud-btn {
+    cursor: pointer; background: rgba(18, 28, 46, 0.85); color: #f6efe2;
+    border: 1px solid rgba(255, 212, 121, 0.45); border-radius: 999px;
+    padding: 7px 13px; font-size: 13px; font-weight: 600; pointer-events: auto;
+  }
+
+  #crosshair {
+    position: fixed; top: 50%; left: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px;
+    border-radius: 50%; border: 2px solid rgba(255, 240, 200, 0.78); pointer-events: none; z-index: 15;
+  }
+  #crosshair.active { transform: scale(1.65); border-color: #ffd479; }
+  #focus-pill {
+    position: fixed; top: 54%; left: 50%; transform: translateX(-50%); z-index: 18;
+    background: rgba(12, 18, 30, 0.86); border: 1px solid rgba(255, 212, 121, 0.55);
+    color: #ffe5a3; padding: 4px 12px; border-radius: 999px; font-size: 13px; font-weight: 600;
+    pointer-events: none; opacity: 0; transition: opacity 0.15s ease; white-space: nowrap;
+  }
+  #focus-pill.show { opacity: 1; }
+  #interact-btn {
+    position: fixed; bottom: 118px; left: 50%; transform: translateX(-50%); z-index: 25;
+    cursor: pointer; border: none; padding: 10px 22px; border-radius: 999px;
+    font-size: 15px; font-weight: 700; color: #1f1408;
+    background: linear-gradient(135deg, #ffe08a, #f09e3e);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45); display: none;
+  }
+  #interact-btn.show { display: block; }
+
+  #joystick-zone {
+    position: fixed; left: 20px; bottom: 22px; width: 116px; height: 116px; z-index: 22;
+    border-radius: 50%; background: rgba(255, 255, 255, 0.08);
+    border: 2px solid rgba(255, 255, 255, 0.22);
+    display: flex; align-items: center; justify-content: center;
+  }
+  #joystick-knob {
+    width: 46px; height: 46px; border-radius: 50%;
+    background: rgba(255, 212, 121, 0.72); pointer-events: none;
+  }
+
+  #dialogue-bar {
+    position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%);
+    width: min(760px, 94vw); z-index: 35;
+    background: rgba(11, 17, 30, 0.92); border: 1.5px solid rgba(255, 212, 121, 0.55);
+    border-radius: 16px; padding: 14px 18px; display: none;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.6);
+  }
+  #dialogue-bar.show { display: block; }
+  .dlg-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .dlg-speaker { font-size: 15px; font-weight: 800; color: #ffd479; }
+  .dlg-speak-btn {
+    cursor: pointer; background: rgba(255, 255, 255, 0.1); color: #f6efe2;
+    border: 1px solid rgba(255, 255, 255, 0.25); border-radius: 999px; padding: 3px 10px; font-size: 12.5px;
+  }
+  .dlg-text { font-size: clamp(15px, 2.2vw, 17px); line-height: 1.75; color: #f8f3e8; margin-bottom: 10px; }
+  .vocab-link {
+    color: #7ee8fa; border-bottom: 1.5px dashed #7ee8fa; cursor: pointer; font-weight: 700; padding: 0 2px;
+  }
+  .dlg-footer { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #9cb0cc; }
+  .dlg-next-btn {
+    cursor: pointer; border: none; background: #ffd479; color: #1c1206;
+    font-weight: 700; padding: 7px 18px; border-radius: 999px; font-size: 14px;
+  }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 48; background: rgba(6, 10, 18, 0.8);
+    backdrop-filter: blur(6px); display: none; align-items: center; justify-content: center; padding: 14px;
+  }
+  .modal-backdrop.show { display: flex; }
+  .modal-card {
+    width: min(620px, 96vw); background: #131d31;
+    border: 1.5px solid rgba(255, 212, 121, 0.55); border-radius: 18px;
+    padding: 20px 22px; box-shadow: 0 18px 48px rgba(0, 0, 0, 0.65);
+    max-height: 88vh; overflow-y: auto;
+  }
+  .modal-title { font-size: 19px; font-weight: 800; color: #ffd479; margin-bottom: 10px; }
+  .modal-body { font-size: 15px; line-height: 1.75; color: #edf2fa; margin-bottom: 14px; }
+  .quiz-opt {
+    display: block; width: 100%; text-align: left; cursor: pointer; margin-bottom: 9px;
+    padding: 10px 14px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.06); color: #f6efe2; font-size: 15px; line-height: 1.5;
+  }
+  .quiz-opt:hover { background: rgba(255, 212, 121, 0.16); }
+  .quiz-feedback { font-size: 14px; margin-top: 8px; min-height: 20px; color: #ffb8a8; font-weight: 600; }
+  .zhuyin-box {
+    background: rgba(126, 232, 250, 0.1); border: 1px solid rgba(126, 232, 250, 0.4);
+    border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;
+  }
+  .zhuyin-pron { color: #7ee8fa; font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+
+  /* P.73 1~12月互動時間軸 */
+  .month-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 12px; }
+  .month-btn {
+    cursor: pointer; padding: 7px 4px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(255,255,255,0.06); color: #f6efe2; font-size: 13px; font-weight: 700;
+  }
+  .month-btn.active { background: #ffd479; color: #1f1408; border-color: #ffd479; }
+  .timeline-box {
+    background: rgba(255,255,255,0.05); border-radius: 12px; padding: 12px; margin-bottom: 14px;
+    border-left: 4px solid #7ee8fa; font-size: 14.5px; line-height: 1.7;
+  }
+
+  /* P.79 & 習作 P.27 古今作息與一週行事曆 */
+  .cal-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 14px; }
+  .cal-select {
+    background: #1d2a44; color: #f6efe2; border: 1px solid rgba(255,212,121,0.45);
+    border-radius: 8px; padding: 5px 8px; font-size: 13.5px;
+  }
+  #webgl-error {
+    position: fixed; inset: 0; z-index: 99; background: #0a101d; display: none;
+    align-items: center; justify-content: center; padding: 24px; text-align: center; font-size: 18px;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="glcanvas"></canvas>
+<div id="webgl-error">您的裝置或瀏覽器目前不支援 WebGL2，請更新瀏覽器或改用 Chrome / Safari 開啟。</div>
+<div id="fade-overlay"></div>
+
+<!-- 啟動遮罩 -->
+<div id="launch-screen">
+  <div class="launch-badge">國小四年級社會 4-1（課本 P.72–79 全重點）</div>
+  <h1 class="launch-title">家鄉生活的作息：3D 課本實境探索</h1>
+  <div class="launch-intro">
+    跟著課本三小節的腳步，沿著地面發光的<strong>導覽石板路徑</strong>，依序走訪：<br>
+    ① <strong>第 1 幕（P.72–73）</strong>：傳統的生活作息（日出而作三合院、漢人種稻兩穫、達悟族飛魚三祭）<br>
+    ② <strong>第 2 幕（P.74–77）</strong>：傳統生活作息的依據（魯凱口耳相傳、布農木刻畫曆、農民曆 6 欄位、結婚搬家對比）<br>
+    ③ <strong>第 3 幕（P.78–79）</strong>：現代的生活作息（12 月陽曆牆、24H 超商與夜班、公園超市夜市、彈性作息整理）
+  </div>
+  <div class="launch-controls">
+    📱 <strong>平板觸控</strong>：左下角搖桿移動・右半螢幕滑動轉視角・對準物件點擊互動<br>
+    💻 <strong>電腦鍵鼠</strong>：<code>WASD</code> 移動・<code>Shift</code> 加速・滑鼠拖曳轉視角・<code>空白鍵 / E</code> 互動
+  </div>
+  <button id="start-btn" class="btn-primary">進入第 1 幕：傳統的生活作息</button>
+</div>
+
+<!-- HUD -->
+<div id="hud">
+  <div class="hud-card">
+    <div id="hud-act" class="hud-act">第 1 幕：傳統的生活作息（0/4）</div>
+    <div id="hud-time">時辰：卯時 06:00（日出）</div>
+    <button id="next-step-pill">👉 下一步：請看 ① 日出而作農村（P.72）</button>
+    <div id="hud-nav" class="hud-nav-row"></div>
+  </div>
+  <div class="hud-right">
+    <button id="timeline-btn" class="hud-btn">📅 P.73 月份對照軸</button>
+    <button id="time-btn" class="hud-btn">☀️ 切換時辰</button>
+    <button id="mute-btn" class="hud-btn">🔊 音效開</button>
+  </div>
+</div>
+
+<div id="crosshair"></div>
+<div id="turn-hint"></div>
+<div id="toast-hint"></div>
+<div id="focus-pill"></div>
+<button id="interact-btn">💬 互動／查看課本重點</button>
+<div id="joystick-zone"><div id="joystick-knob"></div></div>
+
+<!-- 字幕對話框 -->
+<div id="dialogue-bar">
+  <div class="dlg-header">
+    <span id="dlg-speaker" class="dlg-speaker"></span>
+    <button id="dlg-speak-btn" class="dlg-speak-btn">🔈 朗讀台詞</button>
+  </div>
+  <div id="dlg-text" class="dlg-text"></div>
+  <div class="dlg-footer">
+    <span>提示：點擊藍底虛線語詞可看「注音小卡」</span>
+    <button id="dlg-next-btn" class="dlg-next-btn">下一句 ▶</button>
+  </div>
+</div>
+
+<!-- 語詞注音小卡 -->
+<div id="vocab-modal" class="modal-backdrop">
+  <div class="modal-card">
+    <div id="vocab-title" class="modal-title">語詞小卡</div>
+    <div class="zhuyin-box">
+      <div id="vocab-zhuyin" class="zhuyin-pron"></div>
+      <div id="vocab-desc" class="modal-body" style="margin-bottom:0;"></div>
+    </div>
+    <button id="vocab-close-btn" class="btn-primary" style="width:100%;padding:10px;">我知道了</button>
+  </div>
+</div>
+
+<!-- 課本圖說卡（物件點擊彈出） -->
+<div id="info-modal" class="modal-backdrop">
+  <div class="modal-card">
+    <div id="info-title" class="modal-title"></div>
+    <div id="info-body" class="modal-body"></div>
+    <button id="info-close-btn" class="btn-primary" style="width:100%;padding:10px;">記起來了 ✓</button>
+  </div>
+</div>
+
+<!-- 課本 P.73 1~12月漢人種稻 vs 達悟族飛魚互動對照面板 -->
+<div id="timeline-modal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="modal-title">📅 課本 P.73｜1～12 月傳統生活作息對照</div>
+    <div class="month-grid" id="month-grid"></div>
+    <div id="timeline-detail" class="timeline-box"></div>
+    <button id="timeline-close-btn" class="btn-primary" style="width:100%;padding:10px;">關閉時間軸</button>
+  </div>
+</div>
+
+<!-- 幕落測驗 -->
+<div id="quiz-modal" class="modal-backdrop">
+  <div class="modal-card">
+    <div id="quiz-title" class="modal-title"></div>
+    <div id="quiz-q" class="modal-body"></div>
+    <div id="quiz-opts"></div>
+    <div id="quiz-fb" class="quiz-feedback"></div>
+  </div>
+</div>
+
+<!-- 第三幕結尾：古今作息與一週行事曆整理（P.79 動動腦 + 習作 P.27） -->
+<div id="planner-modal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="modal-title">📝 課本 P.79 動動腦・我的古今作息與一週行事曆</div>
+    <div class="modal-body" style="margin-bottom:10px;">
+      請試著幫自己安排週末與平日的活動，體會「<strong>先做好分內的事情，再去玩</strong>」的彈性規劃：
+    </div>
+    <div class="cal-row"><span>1. 爺爺奶奶挑結婚或入宅吉日：</span>
+      <select class="cal-select" id="p-q1"><option value="lunar">參考農民曆</option><option value="solar">配合陽曆（國曆）</option></select>
+    </div>
+    <div class="cal-row"><span>2. 學校期末考與放寒假日期：</span>
+      <select class="cal-select" id="p-q2"><option value="solar">配合陽曆（國曆）</option><option value="lunar">參考農民曆</option></select>
+    </div>
+    <div class="cal-row"><span>3. 週一～週五放學後（工作日）：</span>
+      <select class="cal-select" id="p-w1"><option>寫功課與複習課本</option><option>帶直笛與練習才藝</option><option>整理房間與做家事</option></select>
+    </div>
+    <div class="cal-row"><span>4. 星期六・星期日（週休二日）：</span>
+      <select class="cal-select" id="p-w2"><option>全家去爬山與超市採買</option><option>和弟弟上直排輪課／看棒球</option><option>看爺爺奶奶／去兒童新樂園</option></select>
+    </div>
+    <div id="planner-fb" class="quiz-feedback" style="margin-bottom:10px;"></div>
+    <button id="planner-submit-btn" class="btn-primary" style="width:100%;padding:10px;">完成本單元學習整理 ✓</button>
+  </div>
+</div>
+
+<!-- 總結卡 -->
+<div id="summary-modal" class="modal-backdrop">
+  <div class="modal-card">
+    <div class="modal-title">🎉 完成《社會 4-1 生活的作息》全課本探索</div>
+    <div class="modal-body">
+      你已經實地走訪課本 P.72–79 所有重點情境與 11 處互動站：<br><br>
+      ✅ <strong>傳統的生活作息（P.72–73）</strong>：日出而作、日入而息；漢人種稻一年兩穫（插秧→除草施肥→收割）；達悟族飛魚招魚祭、收藏祭、終食祭（不浪費食物、與自然共處）。<br>
+      ✅ <strong>傳統生活作息的依據（P.74–77）</strong>：魯凱族冬季打獵「口耳相傳」、布農族「木刻畫曆」、漢人「農民曆」6 大欄位，以及結婚／搬家看農民曆或選週末／5 月 20 日的對比。<br>
+      ✅ <strong>現代的生活作息（P.78–79）</strong>：配合陽曆與週休二日區分工作日與休息日，依個人與職業需求彈性安排（如夜班、超市、直排輪、爬山、跨年）。
+    </div>
+    <button id="summary-close-btn" class="btn-primary" style="width:100%;">繼續在 3D 世界自由探索</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  'use strict';
+
+  // =========================================================================
+  // 1. 課本 P.72-79 完整語料層：語詞注音、11 處物件圖說卡、P.73 月份軸、測驗
+  // =========================================================================
+  const VOCAB_CARDS = {
+    '日出而作，日入而息': { zhuyin: 'ㄖˋ ㄔㄨ ㄦˊ ㄗㄨㄛˋ ， ㄖˋ ㄖㄨˋ ㄦˊ ㄒㄧˊ', desc: '太陽出來就下田工作，太陽下山就回家休息（課本 P.72）。' },
+    '插秧': { zhuyin: 'ㄔㄚ ㄧㄤ', desc: '將培育好的水稻秧苗插入田中。臺灣稻米一年通常可以種植並收穫兩次（課本 P.73）。' },
+    '招魚祭': { zhuyin: 'ㄓㄠ ㄩˊ ㄐㄧˋ', desc: '雅美族（達悟族）舉行飛魚招魚祭，祈求未來漁獲豐碩，之後開始捕撈飛魚（課本 P.73）。' },
+    '收藏祭': { zhuyin: 'ㄕㄡ ㄘㄤˊ ㄐㄧˋ', desc: '舉行飛魚收藏祭，結束捕撈並將飛魚晒乾儲存（課本 P.73）。' },
+    '終食祭': { zhuyin: 'ㄓㄨㄥ ㄕˊ ㄐㄧˋ', desc: '一年中最後一次享用飛魚乾，剩下的飛魚乾通常送人或餵養動物，不浪費食物（課本 P.73）。' },
+    '口耳相傳': { zhuyin: 'ㄎㄡˇ ㄦˇ ㄒㄧㄤ ㄔㄨㄢˊ', desc: '原住民族透過口頭講述與聆聽，將生活作息的知識與經驗代代流傳下來，例如魯凱族冬天打獵（課本 P.74）。' },
+    '木刻畫曆': { zhuyin: 'ㄇㄨˋ ㄎㄜˋ ㄏㄨㄚˋ ㄌㄧˋ', desc: '布農族用刀子在木板上刻畫圖形符號，記載農耕、狩獵、祭典與小米收穫數量，提醒生活規律（課本 P.75）。' },
+    '農民曆': { zhuyin: 'ㄋㄨㄥˊ ㄇㄧㄣˊ ㄌㄧˋ', desc: '漢人先民累積傳統經驗編成的曆書，包含國農曆日期、適合栽種作物、捕撈魚類與每日宜忌（課本 P.76）。' },
+    '陽曆': { zhuyin: 'ㄧㄤˊ ㄌㄧˋ', desc: '又稱為「國曆」。現代人配合陽曆與星期制安排工作、學習與娛樂（課本 P.78）。' },
+    '週休二日': { zhuyin: 'ㄓㄡ ㄒㄧㄡ ㄦˋ ㄖˋ', desc: '區分工作日與休息日，受週休二日影響，現代家庭常在週末安排休閒活動（課本 P.78–79）。' }
+  };
+
+  // 課本 P.73 1~12月歲時資料
+  const P73_MONTHS = [
+    { m: 1,  han: '準備整地與育苗（第一期稻作準備）', dawu: '冬季休漁期，準備造舟與漁具' },
+    { m: 2,  han: '準備第一期稻作插秧', dawu: '舉行「飛魚招魚祭」，祈求未來漁獲豐碩，開始捕獲飛魚' },
+    { m: 3,  han: '第一期稻作：將培育好的水稻秧苗「插秧」', dawu: '捕獲飛魚與食用飛魚期間' },
+    { m: 4,  han: '第一期稻作：依照水稻生長狀況「除草施肥」', dawu: '捕獲飛魚與食用飛魚期間' },
+    { m: 5,  han: '第一期稻作持續生長與除草施肥', dawu: '捕獲飛魚與食用飛魚期間' },
+    { m: 6,  han: '第一期稻作「收割」稻穗、打穀、晒穀', dawu: '舉行「飛魚收藏祭」，結束捕撈並將飛魚晒乾儲存（繼續食用）' },
+    { m: 7,  han: '第二期稻作準備與「插秧」', dawu: '食用儲存的飛魚乾' },
+    { m: 8,  han: '第二期稻作「除草施肥」', dawu: '食用儲存的飛魚乾' },
+    { m: 9,  han: '第二期稻作「除草施肥」', dawu: '舉行「飛魚終食祭」：一年最後一次享用飛魚乾，剩下的送人或餵養動物，不浪費食物；之後停止食用' },
+    { m: 10, han: '第二期稻作準備「收割」打穀晒穀', dawu: '停止食用飛魚，讓海洋休養生息' },
+    { m: 11, han: '第二期稻作「收割」完成，農閒整理', dawu: '停止食用飛魚，避免過度捕撈' },
+    { m: 12, han: '冬休整地，準備來年農作', dawu: '停止食用飛魚，與自然共處' }
+  ];
+
+  // 角色座標（緊湊 14m 舞台內，面對 +Z，鏡頭皆在前方）
+  const ROLES = {
+    // 第 1 幕
+    farmer: { act: 1, name: '農夫阿公',   x: -7.5, z: -4.5, yaw: 0.15, robe: [0.36, 0.28, 0.18], belt: [0.22, 0.16, 0.10], hat: 'straw', prop: 'hoe' },
+    elder:  { act: 1, name: '達悟族長老', x: 8.0,  z: -2.5, yaw: -0.35, robe: [0.88, 0.85, 0.80], belt: [0.75, 0.20, 0.16], hat: 'band',  prop: 'torch' },
+    // 第 2 幕
+    rukai:  { act: 2, name: '魯凱族長輩', x: -8.5, z: -3.0, yaw: 0.2,  robe: [0.16, 0.18, 0.24], belt: [0.82, 0.22, 0.18], hat: 'feather', prop: 'spear' },
+    bunun:  { act: 2, name: '布農族族人', x: -2.8, z: -5.5, yaw: 0.05, robe: [0.20, 0.22, 0.30], belt: [0.85, 0.65, 0.22], hat: 'band',  prop: 'knife' },
+    chief:  { act: 2, name: '漢人長輩',   x: 3.5,  z: -5.5, yaw: -0.05, robe: [0.22, 0.36, 0.48], belt: [0.18, 0.18, 0.22], hat: 'cap',   prop: 'book' },
+    // 第 3 幕
+    student:{ act: 3, name: '現代小學生', x: -7.5, z: -5.5, yaw: 0.15, robe: [0.24, 0.52, 0.86], belt: [0.95, 0.78, 0.28], hat: 'cap',   prop: 'book' },
+    clerk:  { act: 3, name: '超商店員',   x: 1.5,  z: -5.5, yaw: 0.0,  robe: [0.16, 0.52, 0.38], belt: [0.15, 0.24, 0.32], hat: 'visor', prop: 'scanner' }
+  };
+
+  // 所有可互動站點（緊湊圍合舞台：半徑 6–10m，一眼看盡）
+  const STATIONS = {
+    // 第 1 幕（4站）
+    farmer: {
+      act: 1, type: 'dialogue', short: '① 農村', label: '① 日出而作農村（農夫阿公）', x: -7.5, z: -4.5, viewX: -7.2, viewZ: -1.0,
+      lines: [
+        { speaker: '農夫阿公（課本 P.72）', focus: 'farmer', cue: 'wave', text: '小朋友早安！在傳統農業生活中，居民大多「[[日出而作，日入而息]]」——日出後就下田工作，日落時便回家休息。' },
+        { speaker: '農夫阿公（課本 P.73）', focus: 'farmer', cue: 'point', text: '前方是我們漢人種稻的「兩穫田區與晒穀場」！臺灣的稻米通常一年可以種植並收穫兩次，包含[[插秧]]、除草施肥、收割打穀與晒穀。' },
+        { speaker: '農夫阿公（課本 P.73）', focus: 'farmer', cue: 'nod', text: '現在插秧、收割等農事多已機械化囉！你可以轉身看看晒穀場和現代收割機模型，也可以去右邊海灣拜訪達悟族長老！' }
+      ]
+    },
+    rice_zone: {
+      act: 1, type: 'info', short: '② 種稻', label: '② 漢人種稻兩穫與晒穀場（P.73）', x: -8.0, z: 2.5,
+      title: '🌾 課本 P.73｜漢人種稻（一年兩穫）',
+      body: '• <strong>5 插秧</strong>：將培育好的水稻秧苗插入田中。<br>• <strong>6 除草施肥</strong>：依照水稻生長狀況施肥，並拔除雜草。<br>• <strong>7 收割</strong>：收割稻穗並進行打穀、晒穀。<br><br>💡 <strong>課本重點</strong>：臺灣的稻米通常一年可以種植並收穫兩次（第一期、第二期稻作）。目前插秧、收割等農事多已機械化。'
+    },
+    elder: {
+      act: 1, type: 'dialogue', short: '③ 飛魚祭', label: '③ 達悟族海岸：飛魚三祭（長老）', x: 8.0, z: -2.5, viewX: 5.5, viewZ: 0.8,
+      lines: [
+        { speaker: '達悟族長老（課本 P.73）', focus: 'elder', cue: 'torch', text: '歡迎來到雅美族（達悟族）海灣！你看後方這艘拼板舟、飛魚晒乾架和祭典木盤，都代表我們依循自然的生活作息。' },
+        { speaker: '達悟族長老（課本 P.73）', focus: 'elder', cue: 'point', text: '我們在 2 月舉行「[[招魚祭]]」祈求漁獲豐碩；6 月舉行「[[收藏祭]]」將飛魚晒乾儲存；9 月舉行「[[終食祭]]」最後一次享用飛魚乾，剩下的送人或餵動物，不浪費食物！' },
+        { speaker: '達悟族長老（課本 P.73）', focus: 'elder', cue: 'nod', text: '規範捕撈和食用飛魚的時間，除了表達對飛魚的尊敬外，也有與自然共處、避免過度捕撈的重要意義。' }
+      ]
+    },
+    p73_board: {
+      act: 1, type: 'timeline', short: '④ 月份軸', label: '④ 課本 P.73｜1～12 月歲時時間軸', x: 0.0, z: -3.5
+    },
+
+    // 第 2 幕（4站）
+    rukai: {
+      act: 2, type: 'dialogue', short: '① 魯凱', label: '① 魯凱族：口耳相傳（P.74）', x: -8.5, z: -3.0, viewX: -8.0, viewZ: 0.6,
+      lines: [
+        { speaker: '魯凱族長輩（課本 P.74）', focus: 'rukai', cue: 'point', text: '原住民族透過「[[口耳相傳]]」的方式，將生活作息的知識與經驗代代流傳下來。' },
+        { speaker: '魯凱族長輩（課本 P.74）', focus: 'rukai', cue: 'nod', text: '我們魯凱族打獵的季節是冬天，因為天氣冷，獵物比較容易保存。這些打獵相關的事情，以後也要告訴自己的孩子！' }
+      ]
+    },
+    bunun: {
+      act: 2, type: 'dialogue', short: '② 布農', label: '② 布農族：木刻畫曆（P.75）', x: -2.8, z: -5.5, viewX: -2.8, viewZ: -1.8,
+      lines: [
+        { speaker: '布農族族人（課本 P.75）', focus: 'bunun', cue: 'point', text: '你看身後這塊大木板，這是我們布農族的「[[木刻畫曆]]」！祖先們用刀子在木板上刻畫圖形符號，記載全年要做的事。' },
+        { speaker: '布農族族人（課本 P.75）', focus: 'bunun', cue: 'nod', text: '畫曆上刻著農耕、狩獵、祭典和計算小米收穫的數量，提醒族人生活要規律，也能傳承知識與文化！' }
+      ]
+    },
+    chief: {
+      act: 2, type: 'dialogue', short: '③ 農民曆', label: '③ 漢人：農民曆 6 大欄位（P.76）', x: 3.5, z: -5.5, viewX: 3.5, viewZ: -1.8,
+      lines: [
+        { speaker: '漢人長輩（課本 P.76）', focus: 'chief', cue: 'book', text: '身後這座立牌是漢人先民編成的「[[農民曆]]」，一共有 6 大欄位：❶國曆月分、❷國曆日期與星期、❸農曆月分與日期。' },
+        { speaker: '漢人長輩（課本 P.76）', focus: 'chief', cue: 'point', text: '還有❹適合栽種的作物（如冬瓜、南瓜、西瓜）、❺可捕撈的魚類（如淡水旗魚、基隆澎湖梳齒魚）、❻這一天適宜或忌諱的活動（宜嫁娶、祭祀、祈福、入宅；忌作灶、安葬）。' },
+        { speaker: '漢人長輩（課本 P.76）', focus: 'chief', cue: 'nod', text: '不過要記得喔！農民曆上適合種植與捕撈的時期來自傳統經驗，隨著科技發展、技術提升，現今的情況不一定相同。' }
+      ]
+    },
+    wedding_move: {
+      act: 2, type: 'info', short: '④ 婚/搬', label: '④ 結婚與搬家選擇對比（P.77）', x: 8.8, z: -1.5,
+      title: '🏠 課本 P.77｜你會參考什麼安排活動？',
+      body: '• <strong>參考農民曆</strong>：爺爺看農民曆幫叔叔挑好日子結婚，希望幸福圓滿；媽媽搬家時參考農民曆挑選吉日才安心。<br>• <strong>不看農民曆的現代選擇</strong>：有人利用「週末有空」時搬家；也有人挑選自己認為有意義的日子結婚，例如「<strong>5 月 20 日</strong>」（有「我愛你」的意思）！'
+    },
+
+    // 第 3 幕（4站）
+    student: {
+      act: 3, type: 'dialogue', short: '① 陽曆牆', label: '① 巨型陽曆 12 月月曆牆（P.78）', x: -7.5, z: -5.5, viewX: -7.5, viewZ: -1.8,
+      lines: [
+        { speaker: '現代小學生（課本 P.78）', focus: 'student', cue: 'wave', text: '歡迎來到現代小鎮！我身後這面大牆是我們現在使用的「[[陽曆]]」（也稱為國曆）12 月月曆！' },
+        { speaker: '現代小學生（課本 P.78）', focus: 'student', cue: 'point', text: '現代人生活型態轉變，配合陽曆與星期制，區分了工作日與休息日，這就是「[[週休二日]]」。月曆上記錄著帶直笛、妹妹生日、冬至吃湯圓、耶誕節與跨年煙火呢！' }
+      ]
+    },
+    clerk: {
+      act: 3, type: 'dialogue', short: '② 超商夜班', label: '② 24H 超商與夜班工作區（P.78–79）', x: 1.5, z: -5.5, viewX: 1.5, viewZ: -1.8,
+      lines: [
+        { speaker: '超商店員（課本 P.78–79）', focus: 'clerk', cue: 'wave', text: '現代生活和過去很不一樣！因為產業與生活需求，像我這樣的超商店員或課本裡「媽媽值夜班」，都需要配合彈性排班。' },
+        { speaker: '超商店員（課本 P.79）', focus: 'clerk', cue: 'nod', text: '現在的人可以依據個人需求，彈性安排工作、學習與休閒娛樂的時間，生活內容變得更加豐富多元！' }
+      ]
+    },
+    park_market: {
+      act: 3, type: 'info', short: '③ 休閒超市', label: '③ 公園直排輪・夜市・超市採買（P.78–79）', x: 8.8, z: -1.5,
+      title: '🛒 課本 P.78–79｜現代多元休閒作息',
+      body: '配合陽曆與週休二日，現代家庭有許多豐富活動：<br>• <strong>平日晚上／週末</strong>：逛夜市、和爸爸看棒球轉播、和弟弟上直排輪課。<br>• <strong>週休二日</strong>：看爺爺奶奶、全家去爬山、全家到超市採買。<br>💡 每個人都能依需求彈性規劃自己的生活！'
+    },
+    planner_desk: {
+      act: 3, type: 'planner', short: '④ 動動腦', label: '④ 課本 P.79 動動腦・作息整理台', x: 0.0, z: 1.5
+    }
+  };
+
+  const ACT_QUIZZES = {
+    1: [
+      {
+        q: '【課本 P.73】雅美族（達悟族）人在舉行「飛魚終食祭」後，剩下的飛魚乾通常如何處理？',
+        opts: ['全部丟回海裡餵魚', '送人或餵養動物，不浪費食物', '留到明年夏天繼續自己吃'],
+        ans: 1,
+        hint: '想想看達悟族人如何表達對飛魚的尊敬與不浪費食物、與自然共處的精神！'
+      },
+      {
+        q: '【課本 P.72–73】關於傳統農業生活中漢人種稻的敘述，哪一項正確？',
+        opts: ['臺灣稻米通常一年可以種植並收穫兩次，目前插秧、收割多已機械化', '傳統農夫都在半夜點路燈插秧', '臺灣稻米每三年才能收割一次'],
+        ans: 0,
+        hint: '傳統農民日出而作、日入而息，而臺灣稻米通常一年兩穫，現在多已機械化囉！'
+      }
+    ],
+    2: [
+      {
+        q: '【習作 P.24 / 課本 P.76】漢人先民會在哪些方面參考農民曆？（甲）農曆月分日期（乙）適合建造的住屋形式（丙）栽種作物或捕撈魚類（丁）每日宜忌活動',
+        opts: ['甲、乙、丙', '乙、丙、丁', '甲、丙、丁'],
+        ans: 2,
+        hint: '農民曆有 6 大欄位，但不包含「住屋形式」喔！'
+      },
+      {
+        q: '【課本 P.74–75】關於原住民族傳統作息依據，下列哪一項正確？',
+        opts: ['魯凱族冬天打獵因天氣冷獵物易保存，靠「口耳相傳」；布農族刻畫「木刻畫曆」', '布農族全部用手機行事曆記錄小米收穫', '魯凱族只在夏天打獵，且完全不告訴孩子'],
+        ans: 0,
+        hint: '回想魯凱族長輩的冬季打獵經驗，以及布農族刻在木板上的符號！'
+      }
+    ],
+    3: [
+      {
+        q: '【課本 P.78–79 / 習作 P.27】受「週休二日」與陽曆星期制影響，現代人生活作息的主要特色是什麼？',
+        opts: ['配合陽曆區分工作日與休息日，能依個人與職業需求彈性安排', '全台灣所有人晚上都睡覺、沒有人值夜班', '只能依照農民曆決定哪一天上學'],
+        ans: 0,
+        hint: '現代有超商、媽媽值夜班，也有週休二日的爬山與超市採買，作息比過去更彈性豐富！'
+      },
+      {
+        q: '【習作 P.25 / 課本 P.77】有人結婚搬家看農民曆挑吉日，有人選週末或 5 月 20 日，這說明了什麼？',
+        opts: ['農民曆已經完全沒用', '現代人安排活動時，會兼顧傳統習俗或依現代生活需求做選擇', '星期六、日不能搬家'],
+        ans: 1,
+        hint: '尊重不同家庭的選擇：有人重視傳統吉日，有人重視週末便利或紀念意義！'
+      }
+    ]
+  };
+
+  // =========================================================================
+  // 2. Web Audio API 音效引擎
+  // =========================================================================
+  const AudioEngine = {
+    ctx: null, muted: false, started: false, waveGain: null, noiseBuf: null,
+    init() {
+      if (this.started) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = new AC(); this.started = true;
+      const sr = this.ctx.sampleRate;
+      this.noiseBuf = this.ctx.createBuffer(1, sr * 2, sr);
+      const d = this.noiseBuf.getChannelData(0);
+      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      const ws = this.ctx.createBufferSource(); ws.buffer = this.noiseBuf; ws.loop = true;
+      const lp = this.ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 320;
+      this.waveGain = this.ctx.createGain(); this.waveGain.gain.value = 0;
+      ws.connect(lp).connect(this.waveGain).connect(this.ctx.destination); ws.start();
+    },
+    updateAmbient(px, act, time) {
+      if (!this.ctx || this.muted || !this.waveGain) { if (this.waveGain) this.waveGain.gain.value = 0; return; }
+      const prox = act === 1 ? Math.max(0, Math.min(1, (px + 2) / 26)) : 0.1;
+      this.waveGain.gain.value = prox * (0.02 + 0.015 * Math.sin(time * 0.9));
+    },
+    toggleMute() { this.muted = !this.muted; return this.muted; },
+    playTone(f, dur, type, vol) {
+      if (!this.ctx || this.muted) return;
+      const now = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain();
+      o.type = type || 'sine'; o.frequency.setValueAtTime(f, now);
+      g.gain.setValueAtTime(vol || 0.08, now); g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      o.connect(g).connect(this.ctx.destination); o.start(now); o.stop(now + dur);
+    },
+    playStep() {
+      if (!this.ctx || this.muted || !this.noiseBuf) return;
+      const now = this.ctx.currentTime, s = this.ctx.createBufferSource(); s.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 420;
+      const g = this.ctx.createGain(); g.gain.setValueAtTime(0.03, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+      s.connect(bp).connect(g).connect(this.ctx.destination); s.start(now); s.stop(now + 0.075);
+    },
+    playClick() { this.playTone(620, 0.08, 'triangle', 0.07); },
+    playSuccess() {
+      this.playTone(523.25, 0.14, 'triangle', 0.09);
+      setTimeout(() => this.playTone(659.25, 0.14, 'triangle', 0.09), 90);
+      setTimeout(() => this.playTone(783.99, 0.25, 'triangle', 0.10), 180);
+    },
+    playWrong() {
+      this.playTone(240, 0.18, 'sawtooth', 0.06);
+      setTimeout(() => this.playTone(195, 0.24, 'sawtooth', 0.06), 130);
+    },
+    playPortal() {
+      this.playTone(392, 0.28, 'sine', 0.08);
+      setTimeout(() => this.playTone(587.3, 0.35, 'sine', 0.09), 110);
+    }
+  };
+
+  // =========================================================================
+  // 3. 預配置矩陣數學
+  // =========================================================================
+  const matProj = new Float32Array(16), matView = new Float32Array(16), matVP = new Float32Array(16);
+  const matModel = new Float32Array(16), matTemp = new Float32Array(16), invVP = new Float32Array(16);
+
+  function mulMat4(out, a, b) {
+    for (let c = 0; c < 4; c++) {
+      const b0 = b[c*4], b1 = b[c*4+1], b2 = b[c*4+2], b3 = b[c*4+3];
+      out[c*4]   = a[0]*b0 + a[4]*b1 + a[8]*b2  + a[12]*b3;
+      out[c*4+1] = a[1]*b0 + a[5]*b1 + a[9]*b2  + a[13]*b3;
+      out[c*4+2] = a[2]*b0 + a[6]*b1 + a[10]*b2 + a[14]*b3;
+      out[c*4+3] = a[3]*b0 + a[7]*b1 + a[11]*b2 + a[15]*b3;
+    }
+    return out;
+  }
+  function perspMat4(out, fovy, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovy * 0.5); out.fill(0);
+    out[0] = f / aspect; out[5] = f;
+    out[10] = (far + near) / (near - far); out[11] = -1;
+    out[14] = (2 * far * near) / (near - far);
+    return out;
+  }
+  function composeTRS(out, tx, ty, tz, rx, ry, rz, sx, sy, sz) {
+    const cx = Math.cos(rx), sxr = Math.sin(rx), cy = Math.cos(ry), syr = Math.sin(ry), cz = Math.cos(rz), szr = Math.sin(rz);
+    out[0] = (cy*cz + syr*sxr*szr)*sx; out[1] = (cx*szr)*sx;  out[2]  = (-syr*cz + cy*sxr*szr)*sx; out[3]  = 0;
+    out[4] = (-cy*szr + syr*sxr*cz)*sy; out[5] = (cx*cz)*sy;  out[6]  = (syr*szr + cy*sxr*cz)*sy;  out[7]  = 0;
+    out[8] = (syr*cx)*sz;               out[9] = (-sxr)*sz;   out[10] = (cy*cx)*sz;                out[11] = 0;
+    out[12] = tx; out[13] = ty; out[14] = tz; out[15] = 1;
+    return out;
+  }
+  function invertMat4(out, m) {
+    const a00=m[0],a01=m[1],a02=m[2],a03=m[3],a10=m[4],a11=m[5],a12=m[6],a13=m[7],
+          a20=m[8],a21=m[9],a22=m[10],a23=m[11],a30=m[12],a31=m[13],a32=m[14],a33=m[15];
+    const b00=a00*a11-a01*a10,b01=a00*a12-a02*a10,b02=a00*a13-a03*a10,b03=a01*a12-a02*a11,b04=a01*a13-a03*a11,b05=a02*a13-a03*a12,
+          b06=a20*a31-a21*a30,b07=a20*a32-a22*a30,b08=a20*a33-a23*a30,b09=a21*a32-a22*a31,b10=a21*a33-a23*a31,b11=a22*a33-a23*a32;
+    let det = b00*b11 - b01*b10 + b02*b09 + b03*b08 - b04*b07 + b05*b06;
+    if (!det) return out; det = 1.0 / det;
+    out[0]=(a11*b11-a12*b10+a13*b09)*det; out[1]=(a02*b10-a01*b11-a03*b09)*det; out[2]=(a31*b05-a32*b04+a33*b03)*det; out[3]=(a22*b04-a21*b05-a23*b03)*det;
+    out[4]=(a12*b08-a10*b11-a13*b07)*det; out[5]=(a00*b11-a02*b08+a03*b07)*det; out[6]=(a32*b02-a30*b05-a33*b01)*det; out[7]=(a20*b05-a22*b02+a23*b01)*det;
+    out[8]=(a10*b10-a11*b08+a13*b06)*det; out[9]=(a01*b08-a00*b10-a03*b06)*det; out[10]=(a30*b04-a31*b02+a33*b00)*det; out[11]=(a21*b02-a20*b04-a23*b00)*det;
+    out[12]=(a11*b07-a10*b09-a12*b06)*det; out[13]=(a00*b09-a01*b07+a02*b06)*det; out[14]=(a31*b01-a30*b03-a32*b00)*det; out[15]=(a20*b03-a21*b01+a22*b00)*det;
+    return out;
+  }
+
+  // =========================================================================
+  // 4. WebGL2 Shaders（含 12 種高對比程序化紋理）
+  // =========================================================================
+  const canvas = document.getElementById('glcanvas');
+  const gl = canvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+  if (!gl) { document.getElementById('webgl-error').style.display = 'flex'; return; }
+
+  let skyProg, mainProg, uSkyInvVP, uSkyTime, uSkySunPhase;
+  let uVP, uModel, uCamPos, uBaseColor, uMatType, uTime, uSunPhase, uSway, uLampPosLoc;
+  let boxMesh, cylMesh, coneMesh, sphMesh, quadMesh, boatMesh, skyVAO, skyVBO;
+
+  function compileShader(type, src) {
+    const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  function createProgram(vs, fs) {
+    const p = gl.createProgram();
+    gl.attachShader(p, compileShader(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, compileShader(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p); return p;
+  }
+
+  const skyVS = `#version 300 es
+  layout(location=0) in vec2 aPos; out vec2 vNDC;
+  void main() { vNDC = aPos; gl_Position = vec4(aPos, 0.9999, 1.0); }`;
+
+  const skyFS = `#version 300 es
+  precision highp float; in vec2 vNDC;
+  uniform mat4 uInvVP; uniform float uTime; uniform float uSunPhase;
+  out vec4 fragColor;
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+    return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+  }
+  void main() {
+    vec4 farP = uInvVP * vec4(vNDC, 1.0, 1.0);
+    vec3 dir = normalize(farP.xyz / farP.w);
+    float ang = uSunPhase * 6.283185;
+    vec3 sunDir = normalize(vec3(cos(ang) * 0.85, sin(ang), -0.35));
+    vec3 moonDir = -sunDir;
+    float dayF = clamp(sunDir.y * 2.4 + 0.35, 0.0, 1.0);
+    float duskF = clamp(1.0 - abs(sunDir.y) * 3.8, 0.0, 1.0);
+    float h = clamp(dir.y, 0.0, 1.0);
+    vec3 col = mix(mix(vec3(0.10,0.15,0.28), vec3(0.04,0.07,0.16), pow(h,0.65)),
+                   mix(vec3(0.72,0.86,0.96), vec3(0.22,0.52,0.88), pow(h,0.6)), dayF);
+    col = mix(col, vec3(0.95,0.52,0.25), duskF * 0.55 * (1.0 - h * 0.7));
+    float sDot = max(dot(dir, sunDir), 0.0);
+    if (sunDir.y > -0.15) {
+      col += vec3(1.0,0.88,0.55) * smoothstep(0.996,0.9992,sDot) * 2.2;
+      col += vec3(1.0,0.72,0.38) * pow(sDot,18.0) * 0.45 * dayF;
+    }
+    float mDot = max(dot(dir, moonDir), 0.0);
+    if (moonDir.y > -0.15) {
+      col += vec3(0.92,0.96,1.0) * smoothstep(0.997,0.9995,mDot) * 1.4;
+      col += vec3(0.45,0.62,0.95) * pow(mDot,24.0) * 0.35;
+    }
+    if (dayF < 0.45 && dir.y > 0.02) {
+      float st = hash(floor(dir.xz / (dir.y + 0.35) * 42.0));
+      if (st > 0.985) col += vec3(0.9,0.95,1.0) * (0.6+0.4*sin(uTime*3.0+st*90.0)) * (1.0-dayF*2.0);
+    }
+    float arcPlane = abs(dir.z + 0.35 * length(dir.xy));
+    if (dir.y > 0.02 && arcPlane < 0.012) {
+      col = mix(col, vec3(1.0,0.92,0.68), step(0.5, fract(atan(dir.y,dir.x)*18.0)) * 0.22);
+    }
+    if (dir.y > 0.03 && dayF > 0.1) {
+      float cn = smoothstep(0.52, 0.78, noise(dir.xz / (dir.y + 0.22) * 1.4 + vec2(uTime*0.012, 0.0)));
+      col = mix(col, vec3(0.96,0.97,1.0), cn * 0.38 * dayF);
+    }
+    fragColor = vec4(col, 1.0);
+  }`;
+
+  const mainVS = `#version 300 es
+  layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNorm; layout(location=2) in vec2 aUV;
+  uniform mat4 uVP; uniform mat4 uModel; uniform float uTime; uniform float uSway;
+  out vec3 vWorldPos; out vec3 vNormal; out vec2 vUV;
+  void main() {
+    vec3 p = aPos;
+    if (uSway > 0.001) {
+      float h = max(0.0, p.y);
+      p.x += sin(uTime * 2.3 + p.z * 1.4 + uModel[3][0] * 0.5) * uSway * h;
+    }
+    vec4 wp = uModel * vec4(p, 1.0);
+    vWorldPos = wp.xyz; vNormal = normalize(mat3(uModel) * aNorm); vUV = aUV;
+    gl_Position = uVP * wp;
+  }`;
+
+  const mainFS = `#version 300 es
+  precision highp float;
+  in vec3 vWorldPos; in vec3 vNormal; in vec2 vUV;
+  uniform vec3 uCamPos; uniform vec3 uBaseColor;
+  // 0:草地 1:織物/稻草 2:原木 3:紅磚 4:石材/沙/柏油 5:肌膚 6:自發光 7:金屬 8:海面 9:暗影 10:拼板舟 11:木刻畫曆 12:農民曆/陽曆牆
+  uniform int uMatType;
+  uniform float uTime; uniform float uSunPhase; uniform vec3 uLampPos[4];
+  out vec4 fragColor;
+
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+  float noise(vec2 p) {
+    vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
+    return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y);
+  }
+  float fbm(vec2 p) { return noise(p)*0.55 + noise(p*2.3+1.7)*0.30 + noise(p*5.7+4.1)*0.15; }
+  vec3 aces(vec3 x) { return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14), 0.0, 1.0); }
+
+  void main() {
+    if (uMatType == 9) {
+      float a = smoothstep(0.5, 0.08, length(vUV - 0.5)) * uBaseColor.r;
+      if (a < 0.01) discard;
+      fragColor = vec4(0.02, 0.02, 0.03, a); return;
+    }
+
+    vec3 N = normalize(vNormal);
+    vec3 V = normalize(uCamPos - vWorldPos);
+    vec3 albedo = uBaseColor;
+    float rough = 0.72, bump = 0.0;
+
+    if (uMatType == 0) {
+      float n1 = fbm(vWorldPos.xz * 0.6), blade = noise(vWorldPos.xz * 9.5);
+      albedo *= mix(0.66, 1.28, n1 * 0.65 + blade * 0.35);
+      bump = (blade - 0.5) * 0.14; rough = 0.92;
+    } else if (uMatType == 1) {
+      float weave = sin(vWorldPos.x * 36.0 + vWorldPos.z * 36.0) * sin(vWorldPos.y * 42.0);
+      albedo *= (0.76 + weave * 0.14 + fbm(vWorldPos.xy * 8.0 + vWorldPos.zy * 8.0) * 0.32);
+      bump = weave * 0.12; rough = 0.86;
+    } else if (uMatType == 2) {
+      vec3 wp = vWorldPos * vec3(3.5, 1.8, 3.5);
+      float ring = sin((wp.x + wp.z + fbm(wp.xy * 1.6) * 2.4) * 9.0);
+      albedo *= mix(0.68, 1.22, ring * 0.35 + 0.5 + (noise(vWorldPos.xy * 14.0) - 0.5) * 0.3);
+      bump = ring * 0.12; rough = 0.65;
+    } else if (uMatType == 3) {
+      float u = vWorldPos.x + vWorldPos.z, row = floor(vWorldPos.y * 4.5);
+      float col = floor(u * 2.4 + mod(row, 2.0) * 0.5);
+      float mortar = step(0.08, fract(u * 2.4 + mod(row, 2.0) * 0.5)) * step(0.11, fract(vWorldPos.y * 4.5));
+      albedo = mix(vec3(0.58, 0.54, 0.48), albedo * mix(0.78, 1.22, hash(vec2(col, row))), mortar);
+      bump = (mortar - 0.5) * 0.18; rough = 0.84;
+    } else if (uMatType == 4) {
+      float n = fbm(vWorldPos.xz * 2.8 + vWorldPos.y * 2.8), grit = noise(vWorldPos.xz * 18.0 + vWorldPos.y * 18.0);
+      albedo *= mix(0.70, 1.24, n * 0.6 + grit * 0.4);
+      bump = (grit - 0.5) * 0.18; rough = 0.58;
+    } else if (uMatType == 5) {
+      albedo *= (0.90 + fbm(vUV * 12.0) * 0.16); rough = 0.64;
+    } else if (uMatType == 7) {
+      float brush = noise(vec2(vWorldPos.x * 24.0 + vWorldPos.z * 24.0, vWorldPos.y * 4.0));
+      albedo *= (0.86 + brush * 0.24); bump = (brush - 0.5) * 0.08; rough = 0.20;
+    } else if (uMatType == 8) {
+      float w1 = sin(vWorldPos.x * 1.4 - uTime * 2.4 + sin(vWorldPos.z * 0.7) * 1.5);
+      float w2 = cos(vWorldPos.z * 1.2 + uTime * 1.7 + noise(vWorldPos.xz * 1.5) * 2.0);
+      albedo = mix(albedo * (0.85 + 0.2 * w1), vec3(0.72, 0.90, 0.98), smoothstep(0.32, 0.92, w1 * w2) * 0.55);
+      bump = (w1 + w2) * 0.14; rough = 0.14;
+    } else if (uMatType == 10) {
+      albedo *= (0.92 + sin(vUV.x * 48.0 + noise(vUV * 10.0) * 3.0) * 0.08);
+      float stripe = fract(vUV.x * 8.0);
+      if (vUV.y > 0.55) albedo = stripe < 0.33 ? vec3(0.86,0.18,0.14) : (stripe < 0.66 ? vec3(0.96,0.95,0.90) : vec3(0.12,0.12,0.14));
+      float ed = length(vec2((vUV.x - 0.18) * 3.2, vUV.y - 0.62));
+      if (ed < 0.12) albedo = ed < 0.04 ? vec3(0.1) : (ed < 0.08 ? vec3(0.96) : vec3(0.86,0.18,0.14));
+      rough = 0.48;
+    } else if (uMatType == 11) {
+      // 布農族木刻畫曆：木板底紋＋白色雕刻幾何格線與符號
+      albedo *= (0.85 + sin(vUV.x * 30.0) * 0.12);
+      float gx = fract(vUV.x * 7.0), gy = fract(vUV.y * 4.0);
+      if (gx < 0.08 || gy < 0.08 || abs(gx - 0.5) + abs(gy - 0.5) < 0.22) {
+        albedo = vec3(0.94, 0.90, 0.78);
+      }
+      rough = 0.72;
+    } else if (uMatType == 12) {
+      // 農民曆／陽曆月曆格線
+      float gx = fract(vUV.x * 7.0), gy = fract(vUV.y * 5.0);
+      if (gx < 0.06 || gy < 0.06) albedo = vec3(0.22, 0.24, 0.28);
+      else if (vUV.x > 0.72 || vUV.x < 0.14) albedo = mix(albedo, vec3(0.92, 0.28, 0.24), 0.72);
+      rough = 0.55;
+    } else if (uMatType == 13) {
+      // 晒穀場：水泥地磚拼縫＋金黃稻穀鋪晒耙紋
+      float gx = step(0.05, fract(vWorldPos.x * 1.4)), gz = step(0.05, fract(vWorldPos.z * 1.4));
+      float tile = gx * gz;
+      float grit = noise(vWorldPos.xz * 22.0);
+      vec3 cement = vec3(0.68, 0.65, 0.58) * mix(0.75, 1.12, grit) * mix(0.55, 1.0, tile);
+      float grainMask = smoothstep(0.08, 0.28, min(min(vUV.x, 1.0 - vUV.x), min(vUV.y, 1.0 - vUV.y)));
+      float rake = sin(vWorldPos.x * 26.0 + noise(vWorldPos.xz * 4.0) * 3.0) * 0.5 + 0.5;
+      vec3 paddyGold = mix(vec3(0.78, 0.60, 0.18), vec3(0.96, 0.80, 0.28), rake * 0.7 + grit * 0.3);
+      albedo = mix(cement, paddyGold, grainMask * 0.88);
+      bump = mix((tile - 0.5) * 0.2, (rake - 0.5) * 0.24, grainMask);
+      rough = 0.85;
+    } else if (uMatType == 14) {
+      // 現代高樓大廈：外牆磁磚格＋樓層玻璃窗格（含室內暖光與玻璃反光）
+      float u = vWorldPos.x + vWorldPos.z;
+      float tileG = step(0.06, fract(u * 3.0)) * step(0.06, fract(vWorldPos.y * 3.0));
+      albedo *= mix(0.74, 1.08, tileG);
+      float wx = fract(u * 0.9), wy = fract(vWorldPos.y * 0.85);
+      if (vWorldPos.y > 0.6 && wx > 0.20 && wx < 0.80 && wy > 0.22 && wy < 0.78) {
+        float lit = hash(vec2(floor(u * 0.9), floor(vWorldPos.y * 0.85)));
+        albedo = lit > 0.45 ? vec3(0.98, 0.82, 0.46) : vec3(0.24, 0.38, 0.54);
+        rough = 0.14;
+      } else {
+        bump = (tileG - 0.5) * 0.12;
+        rough = 0.65;
+      }
+    } else if (uMatType == 15) {
+      // 現代收割機：農機烤漆＋散熱格柵＋黃黑警示條紋
+      float grille = step(0.35, fract(vWorldPos.y * 12.0));
+      float stripe = step(0.5, fract((vWorldPos.x + vWorldPos.z) * 5.0));
+      if (vWorldPos.y < 0.48) {
+        albedo = mix(vec3(0.14, 0.14, 0.16), vec3(0.95, 0.76, 0.14), stripe);
+      } else {
+        albedo *= mix(0.72, 1.15, grille);
+      }
+      bump = (grille - 0.5) * 0.14;
+      rough = 0.30;
+    } else if (uMatType == 16) {
+      // 竹竿：細縱向竹纖維＋清楚竹節環
+      float fiber = noise(vec2(vUV.x * 32.0, vUV.y * 4.0));
+      float node = smoothstep(0.06, 0.0, abs(fract(vUV.y * 4.0) - 0.5));
+      albedo *= mix(0.84, 1.14, fiber);
+      albedo = mix(albedo, albedo * 0.48, node);
+      bump = (fiber - 0.5) * 0.08 - node * 0.25;
+      rough = 0.52;
+    } else if (uMatType == 17) {
+      // 晒乾飛魚：銀藍背脊＋金褐腹紋＋魚鱗光澤
+      float scale = sin(vUV.x * 24.0) * sin(vUV.y * 28.0);
+      vec3 backCol = vec3(0.32, 0.42, 0.54);
+      vec3 bellyCol = vec3(0.76, 0.64, 0.44);
+      albedo = mix(bellyCol, backCol, smoothstep(0.35, 0.75, vUV.x));
+      albedo *= (0.90 + scale * 0.12);
+      bump = scale * 0.10;
+      rough = 0.35;
+    } else if (uMatType == 6) {
+      fragColor = vec4(aces(albedo * (1.5 + sin(uTime * 3.2) * 0.25)), 1.0); return;
+    }
+
+    N = normalize(N + vec3(bump, 0.0, bump * 0.7));
+    float ang = uSunPhase * 6.283185;
+    vec3 sunDir = normalize(vec3(cos(ang) * 0.85, sin(ang), -0.35));
+    float dayF = clamp(sunDir.y * 2.2 + 0.35, 0.0, 1.0);
+    vec3 mainDir = sunDir.y >= -0.05 ? sunDir : normalize(vec3(-sunDir.x, max(0.28, -sunDir.y), -sunDir.z));
+    float diff = max(dot(N, mainDir), 0.0);
+    float spec = pow(max(dot(N, normalize(mainDir + V)), 0.0), mix(48.0, 6.0, rough)) * (1.0 - rough) * 0.6;
+    vec3 dirLight = mix(vec3(0.45,0.60,0.88), mix(vec3(1.0,0.62,0.30), vec3(1.05,1.0,0.92), clamp(sunDir.y*1.6,0.0,1.0)), dayF);
+    vec3 ambient = mix(vec3(0.24,0.28,0.40), vec3(0.44,0.46,0.52), dayF);
+    vec3 color = albedo * (ambient + dirLight * diff * mix(0.65, 0.95, dayF)) + dirLight * spec;
+
+    float nightBoost = mix(1.3, 0.35, dayF);
+    for (int i = 0; i < 4; i++) {
+      vec3 L = uLampPos[i] - vWorldPos;
+      float d = length(L);
+      color += albedo * max(dot(N, L / max(d, 0.001)), 0.0) * vec3(1.0, 0.65, 0.30) * (1.0 / (1.0 + 0.03 * d * d)) * nightBoost;
+    }
+    float fog = smoothstep(55.0, 110.0, length(vWorldPos.xz - uCamPos.xz));
+    color = mix(color, mix(vec3(0.10,0.15,0.28), vec3(0.72,0.84,0.94), dayF), fog);
+    fragColor = vec4(aces(color), 1.0);
+  }`;
+
+  // =========================================================================
+  // 5. 幾何體工廠
+  // =========================================================================
+  function createMesh(verts, norms, uvs, indices) {
+    const vao = gl.createVertexArray(); gl.bindVertexArray(vao);
+    const buf = (arr, loc, sz) => {
+      const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+      gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(arr), gl.STATIC_DRAW);
+      gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, sz, gl.FLOAT, false, 0, 0);
+    };
+    buf(verts, 0, 3); buf(norms, 1, 3); buf(uvs, 2, 2);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib);
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(indices), gl.STATIC_DRAW);
+    gl.bindVertexArray(null); return { vao, count: indices.length };
+  }
+  function makeBox() {
+    const v=[-0.5,-0.5,0.5,0.5,-0.5,0.5,0.5,0.5,0.5,-0.5,0.5,0.5, 0.5,-0.5,-0.5,-0.5,-0.5,-0.5,-0.5,0.5,-0.5,0.5,0.5,-0.5, -0.5,0.5,0.5,0.5,0.5,0.5,0.5,0.5,-0.5,-0.5,0.5,-0.5, -0.5,-0.5,-0.5,0.5,-0.5,-0.5,0.5,-0.5,0.5,-0.5,-0.5,0.5, 0.5,-0.5,0.5,0.5,-0.5,-0.5,0.5,0.5,-0.5,0.5,0.5,0.5, -0.5,-0.5,-0.5,-0.5,-0.5,0.5,-0.5,0.5,0.5,-0.5,0.5,-0.5];
+    const n=[0,0,1,0,0,1,0,0,1,0,0,1, 0,0,-1,0,0,-1,0,0,-1,0,0,-1, 0,1,0,0,1,0,0,1,0,0,1,0, 0,-1,0,0,-1,0,0,-1,0,0,-1,0, 1,0,0,1,0,0,1,0,0,1,0,0, -1,0,0,-1,0,0,-1,0,0,-1,0,0];
+    const uv=[], idx=[]; for(let i=0;i<6;i++){uv.push(0,0,1,0,1,1,0,1);const b=i*4;idx.push(b,b+1,b+2,b,b+2,b+3);}
+    return createMesh(v,n,uv,idx);
+  }
+  function makeCyl(seg) {
+    const v=[],n=[],uv=[],idx=[];
+    for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2,c=Math.cos(a),s=Math.sin(a);v.push(c*0.5,-0.5,s*0.5,c*0.5,0.5,s*0.5);n.push(c,0,s,c,0,s);uv.push(i/seg,0,i/seg,1);}
+    for(let i=0;i<seg;i++){const b=i*2;idx.push(b,b+1,b+3,b,b+3,b+2);}
+    const tc=v.length/3; v.push(0,0.5,0); n.push(0,1,0); uv.push(0.5,0.5);
+    for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2;v.push(Math.cos(a)*0.5,0.5,Math.sin(a)*0.5);n.push(0,1,0);uv.push(0.5,0.5);}
+    for(let i=0;i<seg;i++) idx.push(tc,tc+1+i,tc+2+i);
+    return createMesh(v,n,uv,idx);
+  }
+  function makeCone(seg) {
+    const v=[0,0.5,0],n=[0,1,0],uv=[0.5,1],idx=[];
+    for(let i=0;i<=seg;i++){const a=i/seg*Math.PI*2,c=Math.cos(a),s=Math.sin(a),l=Math.hypot(c,0.5,s);v.push(c*0.5,-0.5,s*0.5);n.push(c/l,0.5/l,s/l);uv.push(i/seg,0);}
+    for(let i=1;i<=seg;i++) idx.push(0,i,i+1);
+    return createMesh(v,n,uv,idx);
+  }
+  function makeSphere(lat,lon) {
+    const v=[],n=[],uv=[],idx=[];
+    for(let y=0;y<=lat;y++){const vy=y/lat,phi=vy*Math.PI;for(let x=0;x<=lon;x++){const vx=x/lon,th=vx*Math.PI*2,sx=Math.sin(phi)*Math.cos(th),sy=Math.cos(phi),sz=Math.sin(phi)*Math.sin(th);v.push(sx*0.5,sy*0.5,sz*0.5);n.push(sx,sy,sz);uv.push(vx,vy);}}
+    for(let y=0;y<lat;y++)for(let x=0;x<lon;x++){const a=y*(lon+1)+x,b=a+lon+1;idx.push(a,b,a+1,b,b+1,a+1);}
+    return createMesh(v,n,uv,idx);
+  }
+  function makeQuad() { return createMesh([-0.5,0,-0.5,0.5,0,-0.5,0.5,0,0.5,-0.5,0,0.5],[0,1,0,0,1,0,0,1,0,0,1,0],[0,0,1,0,1,1,0,1],[0,2,1,0,3,2]); }
+  function makeParamSurface(cols,rows,fn) {
+    const v=[],n=[],uv=[],idx=[];
+    for(let r=0;r<=rows;r++){const vv=r/rows;for(let c=0;c<=cols;c++){const uu=c/cols,p=fn(uu,vv);v.push(p[0],p[1],p[2]);uv.push(uu,vv);const px=fn(uu+0.01,vv),py=fn(uu,vv+0.01),dx=[px[0]-p[0],px[1]-p[1],px[2]-p[2]],dy=[py[0]-p[0],py[1]-p[1],py[2]-p[2]];let nx=dy[1]*dx[2]-dy[2]*dx[1],ny=dy[2]*dx[0]-dy[0]*dx[2],nz=dy[0]*dx[1]-dy[1]*dx[0],l=Math.hypot(nx,ny,nz)||1;n.push(nx/l,ny/l,nz/l);}}
+    for(let r=0;r<rows;r++)for(let c=0;c<cols;c++){const a=r*(cols+1)+c,b=a+cols+1;idx.push(a,b,a+1,b,b+1,a+1);}
+    return createMesh(v,n,uv,idx);
+  }
+
+  function initGLResources() {
+    skyProg = createProgram(skyVS, skyFS);
+    uSkyInvVP = gl.getUniformLocation(skyProg, 'uInvVP');
+    uSkyTime = gl.getUniformLocation(skyProg, 'uTime');
+    uSkySunPhase = gl.getUniformLocation(skyProg, 'uSunPhase');
+    mainProg = createProgram(mainVS, mainFS);
+    uVP = gl.getUniformLocation(mainProg, 'uVP'); uModel = gl.getUniformLocation(mainProg, 'uModel');
+    uCamPos = gl.getUniformLocation(mainProg, 'uCamPos'); uBaseColor = gl.getUniformLocation(mainProg, 'uBaseColor');
+    uMatType = gl.getUniformLocation(mainProg, 'uMatType'); uTime = gl.getUniformLocation(mainProg, 'uTime');
+    uSunPhase = gl.getUniformLocation(mainProg, 'uSunPhase'); uSway = gl.getUniformLocation(mainProg, 'uSway');
+    uLampPosLoc = gl.getUniformLocation(mainProg, 'uLampPos');
+
+    skyVAO = gl.createVertexArray(); gl.bindVertexArray(skyVAO);
+    skyVBO = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, skyVBO);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1,1,-1,-1,1,1,1]), gl.STATIC_DRAW);
+    gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+    gl.bindVertexArray(null);
+
+    boxMesh = makeBox(); cylMesh = makeCyl(14); coneMesh = makeCone(10); sphMesh = makeSphere(10,14); quadMesh = makeQuad();
+    boatMesh = makeParamSurface(16, 10, (u, v) => {
+      const z = (u - 0.5) * 4.4, beam = Math.sin(u * Math.PI) * 0.72, sheer = Math.pow(Math.abs(u - 0.5) * 2.0, 2.3) * 0.78, ang = (v - 0.5) * Math.PI;
+      return [Math.sin(ang) * beam, (1.0 - Math.cos(ang)) * 0.52 + sheer, z];
+    });
+  }
+  initGLResources();
+
+  let contextLost = false;
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); contextLost = true; });
+  canvas.addEventListener('webglcontextrestored', () => { contextLost = false; initGLResources(); });
+
+  // =========================================================================
+  // 6. 場景繪製：每幕豐富物件 + 導覽石板路徑 + 浮動光點
+  // =========================================================================
+  function drawMesh(mesh, tx, ty, tz, rx, ry, rz, sx, sy, sz, r, g, b, matType, sway) {
+    composeTRS(matModel, tx, ty, tz, rx, ry, rz, sx, sy, sz);
+    gl.uniformMatrix4fv(uModel, false, matModel);
+    gl.uniform3f(uBaseColor, r, g, b);
+    gl.uniform1i(uMatType, matType || 0);
+    gl.uniform1f(uSway, sway || 0);
+    gl.bindVertexArray(mesh.vao);
+    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+  }
+  function drawShadow(x, z, sx, sz, a) { drawMesh(quadMesh, x, 0.015, z, 0, 0, 0, sx, 1, sz, a || 0.45, 0, 0, 9, 0); }
+
+  // 導覽石板路徑與焦點聚光燈（僅「當前目標站」顯示跳動金光球＋地上光圈）
+  function drawGuidePathAndBeacons(act, time) {
+    const list = Object.entries(STATIONS).filter(([, s]) => s.act === act);
+    const nextEntry = list.find(([id]) => !state.visited[id]);
+    const nextId = nextEntry ? nextEntry[0] : null;
+    for (const [id, st] of list) {
+      const done = !!state.visited[id];
+      const isCur = id === nextId;
+      if (isCur) {
+        const by = 2.65 + Math.sin(time * 4.2) * 0.28;
+        const pulse = 0.28 + Math.sin(time * 4.2) * 0.05;
+        drawMesh(sphMesh, st.x, by, st.z, 0, 0, 0, pulse, pulse, pulse, 1.0, 0.84, 0.22, 6, 0);
+        // 地上金色聚焦光圈
+        drawMesh(cylMesh, st.x, 0.035, st.z, 0, 0, 0, 2.2 + Math.sin(time * 3.5) * 0.15, 0.02, 2.2 + Math.sin(time * 3.5) * 0.15, 1.0, 0.82, 0.25, 6, 0);
+      } else if (done) {
+        drawMesh(sphMesh, st.x, 2.45, st.z, 0, 0, 0, 0.15, 0.15, 0.15, 0.35, 0.92, 0.55, 6, 0);
+      }
+      // 保留 4 條石板路徑（避開第 1 幕水田區內部）
+      for (let k = 1; k <= 4; k++) {
+        if (id === 'rice_zone' && k >= 3) continue;
+        const px = st.x * (k / 5), pz = st.z * (k / 5);
+        drawMesh(boxMesh, px, 0.03, pz, 0, 0, 0, 0.9, 0.05, 0.9, 0.72, 0.70, 0.64, 4, 0);
+      }
+    }
+  }
+
+  function drawDetailedCharacter(key, time) {
+    const c = ROLES[key];
+    const speaking = state.dialogueQueue && state.camFocusRole === key;
+    const talkOpen = speaking ? (0.04 + 0.05 * Math.abs(Math.sin(time * 11))) : 0.01;
+    const breath = Math.sin(time * 2.2 + c.x) * 0.015;
+    let yaw = c.yaw;
+    const dx = state.px - c.x, dz = state.pz - c.z;
+    if (Math.hypot(dx, dz) < 6.5 && !speaking) {
+      const ty = Math.atan2(dx, dz), dy = Math.atan2(Math.sin(ty - c.yaw), Math.cos(ty - c.yaw));
+      yaw = c.yaw + dy * 0.55;
+    }
+    drawShadow(c.x, c.z, 1.0, 1.0, 0.48);
+    const cue = speaking ? state.activeCue : 'idle';
+    const nod = (cue === 'nod') ? Math.sin(time * 7) * 0.14 : 0;
+    const armLift = (cue === 'wave' || cue === 'point' || cue === 'torch') ? -0.95 + Math.sin(time * 5) * 0.22 : -0.15;
+
+    drawMesh(cylMesh, c.x - 0.12, 0.25, c.z, 0, yaw, 0, 0.14, 0.5, 0.14, 0.22, 0.22, 0.26, 1, 0);
+    drawMesh(cylMesh, c.x + 0.12, 0.25, c.z, 0, yaw, 0, 0.14, 0.5, 0.14, 0.22, 0.22, 0.26, 1, 0);
+    drawMesh(cylMesh, c.x, 0.72 + breath, c.z, 0, yaw, 0, 0.48, 0.58, 0.36, c.robe[0], c.robe[1], c.robe[2], 1, 0);
+    drawMesh(cylMesh, c.x, 0.56 + breath, c.z, 0, yaw, 0, 0.50, 0.09, 0.38, c.belt[0], c.belt[1], c.belt[2], 1, 0);
+
+    const headY = 1.22 + breath, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    drawMesh(sphMesh, c.x, headY, c.z, nod, yaw, 0, 0.40, 0.38, 0.38, 0.94, 0.78, 0.65, 5, 0);
+    drawMesh(sphMesh, c.x + fx*0.17 - rx*0.08, headY+0.03, c.z + fz*0.17 - rz*0.08, 0, yaw, 0, 0.055, 0.06, 0.04, 0.12, 0.10, 0.10, 0, 0);
+    drawMesh(sphMesh, c.x + fx*0.17 + rx*0.08, headY+0.03, c.z + fz*0.17 + rz*0.08, 0, yaw, 0, 0.055, 0.06, 0.04, 0.12, 0.10, 0.10, 0, 0);
+    drawMesh(boxMesh, c.x + fx*0.18, headY-0.07, c.z + fz*0.18, 0, yaw, 0, 0.09, talkOpen, 0.04, 0.65, 0.25, 0.22, 0, 0);
+
+    if (c.hat === 'straw') {
+      drawMesh(cylMesh, c.x, headY+0.20, c.z, 0, yaw, 0, 0.76, 0.06, 0.76, 0.84, 0.72, 0.40, 1, 0);
+      drawMesh(cylMesh, c.x, headY+0.27, c.z, 0, yaw, 0, 0.42, 0.12, 0.42, 0.82, 0.68, 0.35, 1, 0);
+    } else if (c.hat === 'band') {
+      drawMesh(cylMesh, c.x, headY+0.11, c.z, 0, yaw, 0, 0.42, 0.08, 0.40, 0.82, 0.20, 0.16, 1, 0);
+    } else if (c.hat === 'feather') {
+      drawMesh(cylMesh, c.x, headY+0.14, c.z, 0, yaw, 0, 0.42, 0.08, 0.40, 0.86, 0.24, 0.18, 1, 0);
+      drawMesh(boxMesh, c.x - rx*0.18, headY+0.30, c.z - rz*0.18, 0, yaw, 0.3, 0.06, 0.28, 0.03, 0.96, 0.96, 0.94, 5, 0);
+    } else if (c.hat === 'cap') {
+      drawMesh(cylMesh, c.x, headY+0.18, c.z, 0, yaw, 0, 0.40, 0.12, 0.40, 0.25, 0.28, 0.35, 1, 0);
+    } else if (c.hat === 'visor') {
+      drawMesh(cylMesh, c.x, headY+0.16, c.z, 0, yaw, 0, 0.40, 0.10, 0.40, 0.14, 0.46, 0.34, 1, 0);
+      drawMesh(boxMesh, c.x + fx*0.18, headY+0.12, c.z + fz*0.18, 0, yaw, 0, 0.26, 0.03, 0.16, 0.95, 0.52, 0.14, 0, 0);
+    }
+
+    const hx = c.x + rx*0.30 + fx*0.14, hz = c.z + rz*0.30 + fz*0.14, hy = 0.84 + breath - Math.sin(armLift)*0.18;
+    drawMesh(cylMesh, hx, hy, hz, armLift, yaw, 0, 0.11, 0.38, 0.11, c.robe[0], c.robe[1], c.robe[2], 1, 0);
+    if (c.prop === 'hoe' || c.prop === 'spear') {
+      drawMesh(cylMesh, hx+fx*0.12, hy+0.05, hz+fz*0.12, 0.2, yaw, 0, 0.04, 1.15, 0.04, 0.55, 0.36, 0.18, 2, 0);
+      drawMesh(boxMesh, hx+fx*0.18, hy+0.58, hz+fz*0.18, 0, yaw, 0, 0.22, 0.06, 0.12, 0.55, 0.58, 0.62, 7, 0);
+    } else if (c.prop === 'torch') {
+      drawMesh(cylMesh, hx+fx*0.14, hy+0.16, hz+fz*0.14, 0.2, yaw, 0, 0.05, 0.72, 0.05, 0.48, 0.30, 0.15, 2, 0);
+      drawMesh(sphMesh, hx+fx*0.18, hy+0.54, hz+fz*0.18, 0, 0, 0, 0.16, 0.22, 0.16, 1.0, 0.58, 0.18, 6, 0);
+    } else if (c.prop === 'book' || c.prop === 'knife') {
+      drawMesh(boxMesh, hx+fx*0.14, hy+0.08, hz+fz*0.14, 0.4, yaw, 0, 0.24, 0.30, 0.05, 0.82, 0.22, 0.18, 1, 0);
+    } else if (c.prop === 'scanner') {
+      drawMesh(boxMesh, hx+fx*0.14, hy+0.05, hz+fz*0.14, 0.3, yaw, 0, 0.08, 0.14, 0.12, 0.20, 0.22, 0.26, 7, 0);
+    }
+  }
+
+  // 第 1 幕：緊湊 15m 舞台（三合院、水稻田＋晒穀場、達悟海岸拼板舟＋招魚旗＋飛魚架＋終食祭、P.73月份牌＋竹籬圍界）
+  function drawAct1Scene(time) {
+    drawMesh(quadMesh, -10, 0, 0, 0, 0, 0, 44, 1, 180, 0.34, 0.48, 0.24, 0, 0);
+    drawMesh(quadMesh, 11.5, 0.01, 0, 0, 0, 0, 7, 1, 180, 0.78, 0.70, 0.52, 4, 0);
+    drawMesh(quadMesh, 46, -0.08, 0, 0, 0, 0, 64, 1, 180, 0.14, 0.42, 0.62, 8, 0);
+
+    // 1. 三合院農村 (-7.5, -10.5)
+    const cx = -7.5, cz = -10.5;
+    drawMesh(boxMesh, cx, 1.8, cz - 1.2, 0, 0, 0, 8.8, 3.6, 3.6, 0.78, 0.36, 0.24, 3, 0);
+    drawMesh(boxMesh, cx, 4.0, cz - 1.2, 0, 0, 0, 9.6, 0.85, 4.4, 0.25, 0.24, 0.26, 4, 0);
+    drawMesh(boxMesh, cx - 4.4, 1.5, cz + 2.2, 0, 0, 0, 2.4, 3.0, 4.4, 0.78, 0.36, 0.24, 3, 0);
+    drawMesh(boxMesh, cx + 4.4, 1.5, cz + 2.2, 0, 0, 0, 2.4, 3.0, 4.4, 0.78, 0.36, 0.24, 3, 0);
+    drawMesh(boxMesh, cx - 2.2, 1.9, cz + 0.62, 0, 0, 0, 1.4, 1.2, 0.08, 0.95, 0.68, 0.28, 6, 0);
+    drawMesh(boxMesh, cx + 2.2, 1.9, cz + 0.62, 0, 0, 0, 1.4, 1.2, 0.08, 0.95, 0.68, 0.28, 6, 0);
+    drawMesh(sphMesh, cx - 1.6, 2.8, cz + 0.9, 0, 0, 0, 0.42, 0.52, 0.42, 0.95, 0.22, 0.14, 6, 0);
+    drawMesh(sphMesh, cx + 1.6, 2.8, cz + 0.9, 0, 0, 0, 0.42, 0.52, 0.42, 0.95, 0.22, 0.14, 6, 0);
+    drawMesh(coneMesh, -13.5, 0.8, -5.5, 0, 0, 0, 2.0, 1.6, 2.0, 0.84, 0.72, 0.32, 1, 0);
+
+    // 2. 漢人種稻兩穫區 (-8.0, 2.5)：水田（含田埂）與晒穀場完全分離不重疊
+    drawMesh(quadMesh, -8.5, 0.025, 0.8, 0, 0, 0, 8.0, 1, 5.6, 0.22, 0.44, 0.52, 8, 0);
+    // 田埂邊框
+    drawMesh(boxMesh, -8.5, 0.06, -2.05, 0, 0, 0, 8.4, 0.12, 0.3, 0.44, 0.36, 0.22, 4, 0);
+    drawMesh(boxMesh, -8.5, 0.06,  3.65, 0, 0, 0, 8.4, 0.12, 0.3, 0.44, 0.36, 0.22, 4, 0);
+    drawMesh(boxMesh, -12.6, 0.06, 0.8,  0, 0, 0, 0.3, 0.12, 5.8, 0.44, 0.36, 0.22, 4, 0);
+    drawMesh(boxMesh,  -4.4, 0.06, 0.8,  0, 0, 0, 0.3, 0.12, 5.8, 0.44, 0.36, 0.22, 4, 0);
+    // 密集稻叢（每叢雙株交錯）
+    for (let ix = 0; ix < 5; ix++) for (let iz = 0; iz < 4; iz++) {
+      const rx = -11.5 + ix * 1.5, rz = -1.0 + iz * 1.25;
+      drawMesh(boxMesh, rx - 0.08, 0.26, rz, 0.1, 0.3, 0.1, 0.10, 0.48, 0.10, 0.42, 0.68, 0.20, 1, 0.10);
+      drawMesh(boxMesh, rx + 0.08, 0.24, rz + 0.06, -0.1, -0.4, -0.1, 0.10, 0.44, 0.10, 0.48, 0.74, 0.22, 1, 0.11);
+    }
+    // 晒穀場（獨立於 z = 4.5..7.9，與水田完全分離）
+    drawMesh(quadMesh, -4.8, 0.045, 6.2, 0, 0, 0, 5.4, 1, 3.4, 0.76, 0.74, 0.68, 13, 0);
+    drawMesh(cylMesh, -6.5, 0.09, 6.1, 0, 0, 0, 1.4, 0.06, 1.4, 0.82, 0.66, 0.30, 1, 0);
+    drawMesh(coneMesh, -4.8, 0.38, 6.2, 0, 0, 0, 1.7, 0.68, 1.7, 0.92, 0.78, 0.26, 1, 0);
+    drawMesh(cylMesh, -3.1, 0.45, 6.2, 0, 0, 0, 0.95, 0.82, 0.95, 0.56, 0.36, 0.18, 2, 0);
+    // 複合式現代紅色收割機（草地旁 -10.5, 6.2：烤漆格柵車身＋駕駛艙＋輪胎＋前方割台＋排氣管）
+    drawMesh(boxMesh, -10.5, 0.62, 6.2, 0, 0.3, 0, 1.4, 0.72, 1.9, 0.86, 0.24, 0.16, 15, 0);
+    drawMesh(boxMesh, -10.4, 1.15, 5.9, 0, 0.3, 0, 1.0, 0.65, 0.9, 0.85, 0.92, 0.98, 14, 0);
+    drawMesh(cylMesh, -10.1, 0.42, 7.25, 0, 0.3, 1.5708, 0.45, 1.5, 0.45, 0.78, 0.62, 0.18, 7, 0); // 前方收割滾筒割台
+    drawMesh(cylMesh, -11.0, 1.25, 5.3, 0, 0, 0, 0.08, 0.7, 0.08, 0.22, 0.24, 0.26, 7, 0); // 排氣管
+    drawMesh(cylMesh, -11.2, 0.32, 6.2, 0, 0.3, 1.5708, 0.64, 0.25, 0.64, 0.16, 0.16, 0.18, 4, 0);
+    drawMesh(cylMesh,  -9.8, 0.32, 6.2, 0, 0.3, 1.5708, 0.64, 0.25, 0.64, 0.16, 0.16, 0.18, 4, 0);
+
+    // 3. 達悟族海岸（x = 8..12.5 緊湊靠岸）
+    drawShadow(11.8, -4.5, 2.2, 5.2, 0.42);
+    drawMesh(boatMesh, 11.8, 0.18, -4.5, 0, -0.35, 0, 1.1, 1.1, 1.1, 0.92, 0.90, 0.86, 10, 0);
+    drawMesh(cylMesh, 11.0, 0.45, -4.5, 0.3, -0.35, 0.8, 0.06, 2.2, 0.06, 0.52, 0.34, 0.18, 2, 0);
+    drawMesh(cylMesh, 9.6, 1.6, -5.8, 0, 0, 0, 0.07, 3.2, 0.07, 0.68, 0.58, 0.32, 2, 0);
+    drawMesh(boxMesh, 9.6, 2.7, -5.3, 0, 0, 0, 0.05, 0.6, 1.0, 0.92, 0.24, 0.18, 1, 0.12);
+    // 飛魚晒乾架（竹節竹架＋繩結＋懸掛繩＋立體飛魚乾含魚鰭尾鰭）
+    drawMesh(cylMesh, 9.2, 0.85, 2.5, 0, 0, 0, 0.09, 1.7, 0.09, 0.72, 0.62, 0.34, 16, 0);
+    drawMesh(cylMesh, 11.2, 0.85, 2.5, 0, 0, 0, 0.09, 1.7, 0.09, 0.72, 0.62, 0.34, 16, 0);
+    drawMesh(cylMesh, 10.2, 1.62, 2.5, 0, 0, 1.5708, 0.08, 2.4, 0.08, 0.72, 0.62, 0.34, 16, 0);
+    drawMesh(cylMesh, 9.2, 1.62, 2.5, 0, 0, 0, 0.13, 0.10, 0.13, 0.28, 0.20, 0.12, 1, 0);
+    drawMesh(cylMesh, 11.2, 1.62, 2.5, 0, 0, 0, 0.13, 0.10, 0.13, 0.28, 0.20, 0.12, 1, 0);
+    for (let k = -2; k <= 2; k++) {
+      const fx = 10.2 + k * 0.38;
+      drawMesh(cylMesh, fx, 1.50, 2.5, 0, 0, 0, 0.015, 0.24, 0.015, 0.85, 0.78, 0.62, 1, 0); // 懸掛細繩
+      drawMesh(sphMesh, fx, 1.24, 2.5, 0, 0, 0, 0.13, 0.38, 0.07, 0.65, 0.68, 0.72, 17, 0.04); // 飛魚身體
+      drawMesh(boxMesh, fx, 1.28, 2.5, 0, 0, 0.35, 0.28, 0.08, 0.02, 0.56, 0.60, 0.66, 17, 0.04); // 展開飛魚胸鰭
+      drawMesh(coneMesh, fx, 1.01, 2.5, 3.1416, 0, 0, 0.14, 0.12, 0.04, 0.42, 0.46, 0.54, 17, 0.04); // 尾鰭
+    }
+    drawMesh(cylMesh, 7.2, 0.25, 1.8, 0, 0, 0, 1.0, 0.12, 1.0, 0.48, 0.28, 0.14, 2, 0);
+    drawMesh(boxMesh, 7.2, 0.35, 1.8, 0, 0.4, 0, 0.5, 0.1, 0.2, 0.76, 0.80, 0.85, 7, 0);
+    drawMesh(sphMesh, 8.6, 0.35, 0.0, 0, 0, 0, 0.42, 0.56, 0.42, 1.0, 0.54, 0.16, 6, 0);
+
+    // 4. P.73 月份時間軸木牌 (0.0, -3.5)
+    drawMesh(cylMesh, 0.0, 0.75, -3.5, 0, 0, 0, 0.20, 1.5, 0.20, 0.45, 0.28, 0.14, 2, 0);
+    drawMesh(boxMesh, 0.0, 1.80, -3.5, 0, 0, 0, 2.8, 1.5, 0.16, 0.22, 0.46, 0.62, 12, 0);
+
+    // 實體舞台圍界：西/北/南竹籬笆＋茂密樹林
+    for (let i = 0; i < 12; i++) {
+      const a = 1.6 + (i / 11) * 3.4;
+      const tx = Math.cos(a) * 15.5, tz = Math.sin(a) * 14.0;
+      drawMesh(cylMesh, tx, 1.2, tz, 0, 0, 0, 0.32, 2.4, 0.32, 0.42, 0.28, 0.16, 2, 0);
+      drawMesh(sphMesh, tx, 2.7, tz, 0, 0, 0, 2.4, 2.0, 2.4, 0.20, 0.48, 0.22, 1, 0.04);
+    }
+    drawDetailedCharacter('farmer', time);
+    drawDetailedCharacter('elder', time);
+  }
+
+  // 第 2 幕：緊湊 15m 舞台（魯凱營地、布農木刻畫曆放大版、農民曆6欄位放大版、結婚搬家區＋石板矮牆圍界）
+  function drawAct2Scene(time) {
+    drawMesh(quadMesh, 0, 0, 0, 0, 0, 0, 180, 1, 180, 0.36, 0.48, 0.26, 0, 0);
+
+    // 1. 魯凱族冬季打獵口耳相傳營地 (-8.5, -3.0)
+    drawMesh(boxMesh, -10.8, 1.6, -6.2, 0, 0.25, 0, 3.8, 3.2, 3.0, 0.38, 0.40, 0.44, 4, 0);
+    drawMesh(boxMesh, -10.8, 3.4, -6.2, 0, 0.25, 0, 4.4, 0.5, 3.5, 0.28, 0.30, 0.34, 4, 0);
+    drawMesh(sphMesh, -6.5, 0.35, -3.2, 0, 0, 0, 0.45, 0.58, 0.45, 1.0, 0.54, 0.16, 6, 0);
+    drawMesh(cylMesh, -6.8, 0.9, -5.2, 0, 0, 0, 0.08, 1.8, 0.08, 0.48, 0.30, 0.15, 2, 0);
+
+    // 2. 布農族木刻畫曆展台（放大教具：4.4m × 2.3m）
+    drawMesh(cylMesh, -2.8, 0.55, -7.8, 0, 0, 0, 0.28, 1.1, 0.28, 0.45, 0.28, 0.14, 2, 0);
+    drawMesh(boxMesh, -2.8, 1.95, -7.8, 0, 0, 0, 4.4, 2.3, 0.22, 0.48, 0.28, 0.14, 11, 0);
+    drawMesh(coneMesh, -0.4, 0.75, -7.0, 0, 0, 0, 1.3, 1.5, 1.3, 0.92, 0.78, 0.24, 1, 0);
+
+    // 3. 漢人農民曆 6 大欄位立牌（放大教具：3.8m × 3.8m）
+    drawMesh(boxMesh, 3.5, 2.1, -8.2, 0, 0, 0, 3.8, 3.8, 0.24, 0.88, 0.22, 0.18, 12, 0);
+    drawMesh(boxMesh, 3.5, 4.1, -8.2, 0, 0, 0, 4.0, 0.38, 0.30, 0.92, 0.76, 0.28, 7, 0);
+
+    // 4. 結婚／搬家選擇對比區 (8.8, -1.5)
+    drawMesh(boxMesh, 7.6, 1.2, -2.5, 0, -0.3, 0, 1.8, 2.2, 0.16, 0.88, 0.16, 0.14, 1, 0);
+    drawMesh(boxMesh, 7.6, 0.5, -1.2, 0, -0.3, 0, 1.2, 0.8, 0.8, 0.46, 0.26, 0.12, 2, 0);
+    drawMesh(boxMesh, 10.2, 1.2, -2.0, 0, -0.3, 0, 1.6, 2.0, 0.16, 0.96, 0.62, 0.72, 12, 0);
+    drawMesh(boxMesh, 10.2, 0.45, -0.5, 0, -0.2, 0, 0.9, 0.9, 0.9, 0.76, 0.62, 0.42, 1, 0);
+
+    // 實體舞台圍界：石板矮牆與環繞林木
+    for (let i = 0; i < 16; i++) {
+      const a = (i / 16) * Math.PI * 2;
+      const wx = Math.cos(a) * 14.5, wz = Math.sin(a) * 13.5;
+      drawMesh(boxMesh, wx, 0.45, wz, 0, -a, 0, 0.6, 0.9, 4.6, 0.42, 0.44, 0.48, 4, 0);
+      if (i % 2 === 0) {
+        drawMesh(cylMesh, wx * 1.15, 1.2, wz * 1.15, 0, 0, 0, 0.3, 2.4, 0.3, 0.42, 0.28, 0.16, 2, 0);
+        drawMesh(sphMesh, wx * 1.15, 2.7, wz * 1.15, 0, 0, 0, 2.2, 1.8, 2.2, 0.22, 0.46, 0.24, 1, 0.04);
+      }
+    }
+    drawDetailedCharacter('rukai', time);
+    drawDetailedCharacter('bunun', time);
+    drawDetailedCharacter('chief', time);
+  }
+
+  // 第 3 幕：緊湊 15m 舞台（巨型陽曆12月牆放大版、24H超商、公園超市夜市、P.79整理台＋街屋圍界）
+  function drawAct3Scene(time) {
+    drawMesh(quadMesh, 0, 0, 0, 0, 0, 0, 180, 1, 180, 0.24, 0.26, 0.30, 4, 0);
+    for (let z = -2; z <= 3; z += 1.2) drawMesh(quadMesh, -3.5, 0.02, z, 0, 0, 0, 2.2, 1, 0.5, 0.92, 0.92, 0.92, 0, 0);
+
+    // 1. 巨型陽曆 12 月月曆牆（放大教具：6.8m × 4.6m）
+    drawMesh(boxMesh, -7.5, 2.5, -9.2, 0, 0, 0, 6.8, 4.6, 0.28, 0.94, 0.94, 0.96, 12, 0);
+    drawMesh(boxMesh, -7.5, 5.0, -9.2, 0, 0, 0, 7.0, 0.60, 0.32, 0.22, 0.52, 0.88, 0, 0);
+
+    // 2. 24 小時便利商店 (1.5, -9.8)
+    drawMesh(boxMesh, 1.5, 2.1, -9.8, 0, 0, 0, 7.6, 4.2, 4.6, 0.86, 0.88, 0.90, 4, 0);
+    drawMesh(boxMesh, 1.5, 3.85, -7.45, 0, 0, 0, 7.6, 0.60, 0.20, 0.95, 0.48, 0.14, 6, 0);
+    drawMesh(boxMesh, 1.5, 3.35, -7.45, 0, 0, 0, 7.6, 0.28, 0.20, 0.15, 0.65, 0.38, 6, 0);
+    drawMesh(boxMesh, 1.5, 1.55, -7.48, 0, 0, 0, 6.0, 2.4, 0.10, 0.82, 0.95, 1.0, 6, 0);
+    for (let m = -2; m <= 2; m += 2) drawMesh(boxMesh, 1.5 + m*1.0, 1.55, -7.42, 0, 0, 0, 0.10, 2.4, 0.06, 0.20, 0.24, 0.28, 7, 0);
+
+    // 3. 公園・超市・夜市 (8.8, -1.5) + 行駛公車
+    drawMesh(quadMesh, 9.0, 0.02, -1.0, 0, 0, 0, 7.5, 1, 7.5, 0.26, 0.52, 0.28, 0, 0);
+    drawMesh(boxMesh, 8.2, 1.3, -2.5, 0, -0.3, 0, 2.6, 2.4, 1.6, 0.92, 0.32, 0.22, 1, 0);
+    drawMesh(sphMesh, 8.2, 2.1, -1.6, 0, 0, 0, 0.35, 0.35, 0.35, 1.0, 0.78, 0.24, 6, 0);
+    drawMesh(boxMesh, 10.2, 0.6, 0.2, 0, -0.3, 0, 1.2, 0.9, 1.6, 0.25, 0.62, 0.88, 7, 0);
+    const busX = ((time * 4.5 + 15) % 30) - 15;
+    drawMesh(boxMesh, busX, 1.15, -13.2, 0, 1.5708, 0, 2.1, 2.1, 5.2, 0.22, 0.56, 0.88, 7, 0);
+
+    // 4. 彈性作息互動台 (0.0, 1.5)
+    drawMesh(cylMesh, 0.0, 0.55, 1.5, 0, 0, 0, 1.8, 1.1, 1.8, 0.55, 0.36, 0.18, 2, 0);
+    drawMesh(boxMesh, -0.45, 1.3, 1.5, 0.3, 0, 0, 0.65, 0.8, 0.08, 0.24, 0.56, 0.90, 12, 0);
+    drawMesh(boxMesh, 0.45, 1.3, 1.5, 0.3, 0, 0, 0.65, 0.8, 0.08, 0.88, 0.22, 0.18, 12, 0);
+
+    // 實體舞台圍界：城市高樓大廈（外牆磁磚＋樓層發光窗格）
+    for (let i = 0; i < 10; i++) {
+      const a = 0.2 + (i / 9) * (Math.PI * 2 - 0.4);
+      const bx = Math.cos(a) * 15.5, bz = Math.sin(a) * 14.5;
+      if (bz > -6) {
+        const bh = 5.4 + (i % 3) * 1.8;
+        drawMesh(boxMesh, bx, bh * 0.5, bz, 0, -a, 0, 3.4, bh, 3.4, 0.56, 0.60, 0.68, 14, 0);
+      }
+    }
+    drawDetailedCharacter('student', time);
+    drawDetailedCharacter('clerk', time);
+  }
+
+  function drawSharedMountains() {
+    for (let i = 0; i < 14; i++) {
+      const a = 1.6 + (i / 13) * 3.4, mx = Math.cos(a) * 80, mz = Math.sin(a) * 80, mh = 16 + (i % 3) * 7;
+      drawMesh(coneMesh, mx, mh * 0.45, mz, 0, a, 0, 34, mh, 34, 0.24, 0.34, 0.38, 4, 0);
+    }
+  }
+
+  // =========================================================================
+  // 7. 遊戲狀態、碰撞、操控與所有 UI 邏輯
+  // =========================================================================
+  const state = {
+    started: false, act: 1, sunPhase: 0.06,
+    px: 0, py: 1.20, pz: 6.5, yaw: 0, pitch: -0.04,
+    autoLookYaw: null,
+    visited: {}, quizDone: { 1: false, 2: false, 3: false },
+    dialogueQueue: null, dialogueIdx: 0, camFocusRole: null, activeCue: 'idle',
+    dialogueStation: null, dialogueView: null, focusTarget: null,
+    lowPower: false, fpsFrames: 0, fpsLast: performance.now(), stepTimer: 0
+  };
+
+  const keys = {};
+  let joyX = 0, joyY = 0, joyTouchId = null, lookTouchId = null, lastLookX = 0, lastLookY = 0, mouseDragging = false, lastMouseX = 0, lastMouseY = 0;
+  window.addEventListener('keydown', (e) => { keys[e.code] = true; if ((e.code === 'Space' || e.code === 'KeyE') && state.started && !state.dialogueQueue) triggerInteract(); });
+  window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+  canvas.addEventListener('mousedown', (e) => { mouseDragging = true; lastMouseX = e.clientX; lastMouseY = e.clientY; });
+  window.addEventListener('mousemove', (e) => {
+    if (!mouseDragging || state.dialogueQueue) return;
+    state.yaw -= (e.clientX - lastMouseX) * 0.004;
+    state.pitch = Math.max(-0.75, Math.min(0.75, state.pitch - (e.clientY - lastMouseY) * 0.0035));
+    lastMouseX = e.clientX; lastMouseY = e.clientY;
+  });
+  window.addEventListener('mouseup', () => { mouseDragging = false; });
+  document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  const joyZone = document.getElementById('joystick-zone'), joyKnob = document.getElementById('joystick-knob');
+  joyZone.addEventListener('touchstart', (e) => { e.preventDefault(); const t = e.changedTouches[0]; joyTouchId = t.identifier; updateJoy(t); }, { passive: false });
+  window.addEventListener('touchmove', (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === joyTouchId) updateJoy(t);
+      else if (t.identifier === lookTouchId && !state.dialogueQueue) {
+        state.yaw -= (t.clientX - lastLookX) * 0.0055;
+        state.pitch = Math.max(-0.75, Math.min(0.75, state.pitch - (t.clientY - lastLookY) * 0.0045));
+        lastLookX = t.clientX; lastLookY = t.clientY;
+      }
+    }
+  }, { passive: false });
+  window.addEventListener('touchend', (e) => {
+    for (let i = 0; i < e.changedTouches.length; i++) {
+      const t = e.changedTouches[i];
+      if (t.identifier === joyTouchId) { joyTouchId = null; joyX = 0; joyY = 0; joyKnob.style.transform = 'translate(0px,0px)'; }
+      else if (t.identifier === lookTouchId) lookTouchId = null;
+    }
+  });
+  canvas.addEventListener('touchstart', (e) => {
+    const t = e.changedTouches[0];
+    if (lookTouchId === null && t.identifier !== joyTouchId) { lookTouchId = t.identifier; lastLookX = t.clientX; lastLookY = t.clientY; }
+  });
+  function updateJoy(t) {
+    const r = joyZone.getBoundingClientRect(), cx = r.left + r.width*0.5, cy = r.top + r.height*0.5;
+    let dx = t.clientX - cx, dy = t.clientY - cy, d = Math.hypot(dx, dy);
+    if (d > 40) { dx = dx/d*40; dy = dy/d*40; }
+    joyKnob.style.transform = `translate(${dx}px,${dy}px)`; joyX = dx/40; joyY = dy/40;
+  }
+
+  function getNextTarget() {
+    return Object.entries(STATIONS).find(([id, s]) => s.act === state.act && !state.visited[id]) || null;
+  }
+
+  let toastTimer = null;
+  function showTransitionToast(nextEntry) {
+    if (!nextEntry) return;
+    const el = document.getElementById('toast-hint');
+    el.textContent = `✨ 接著請看課本順序：${nextEntry[1].label}`;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3600);
+  }
+
+  function updateHUD() {
+    const actStations = Object.entries(STATIONS).filter(([, s]) => s.act === state.act);
+    const doneCount = actStations.filter(([id]) => state.visited[id]).length;
+    const names = { 1: '第 1 幕：傳統的生活作息（P.72–73）', 2: '第 2 幕：傳統作息的依據（P.74–77）', 3: '第 3 幕：現代的生活作息（P.78–79）' };
+    document.getElementById('hud-act').textContent = `${names[state.act]}（${doneCount}/${actStations.length}）`;
+    const p = ((state.sunPhase % 1) + 1) % 1;
+    let ts = '卯時 06:00（日出）';
+    if (p >= 0.18 && p < 0.40) ts = '午時 12:00（正午）';
+    else if (p >= 0.40 && p < 0.62) ts = '酉時 17:30（日落）';
+    else if (p >= 0.62) ts = '亥時 21:00（夜晚）';
+    document.getElementById('hud-time').textContent = `時辰：${ts}`;
+
+    const nextEntry = getNextTarget();
+    const nextId = nextEntry ? nextEntry[0] : null;
+    const nextBtn = document.getElementById('next-step-pill');
+    if (nextEntry) {
+      nextBtn.style.display = 'inline-block';
+      nextBtn.textContent = `👉 下一步：請看 ${nextEntry[1].label}`;
+      nextBtn.onclick = () => {
+        AudioEngine.playClick();
+        const st = nextEntry[1];
+        state.px = st.viewX || st.x;
+        state.pz = st.viewZ || (st.z + 3.6);
+        state.autoLookYaw = Math.atan2(-(st.x - state.px), -(st.z - state.pz));
+      };
+    } else {
+      nextBtn.style.display = 'none';
+    }
+
+    const nav = document.getElementById('hud-nav');
+    nav.innerHTML = '';
+    actStations.forEach(([id, st]) => {
+      const btn = document.createElement('button');
+      const isDone = !!state.visited[id];
+      btn.className = 'nav-pill' + (isDone ? ' done' : (id === nextId ? ' current' : ''));
+      btn.textContent = (isDone ? '✓ ' : '') + st.short;
+      btn.addEventListener('click', () => {
+        AudioEngine.playClick();
+        state.px = st.viewX || st.x;
+        state.pz = st.viewZ || (st.z + 3.6);
+        state.autoLookYaw = Math.atan2(-(st.x - state.px), -(st.z - state.pz));
+      });
+      nav.appendChild(btn);
+    });
+  }
+
+  function aimTowardNextUnvisited() {
+    const next = getNextTarget();
+    if (next) {
+      const st = next[1];
+      state.autoLookYaw = Math.atan2(-(st.x - state.px), -(st.z - state.pz));
+      showTransitionToast(next);
+    }
+  }
+
+  function updateTurnHint() {
+    const el = document.getElementById('turn-hint');
+    const next = getNextTarget();
+    if (!state.started || state.dialogueQueue || !next) { el.style.display = 'none'; return; }
+    const st = next[1];
+    const targetYaw = Math.atan2(-(st.x - state.px), -(st.z - state.pz));
+    const dYaw = Math.atan2(Math.sin(targetYaw - state.yaw), Math.cos(targetYaw - state.yaw));
+    if (Math.abs(dYaw) > 0.48) {
+      el.style.display = 'block';
+      el.textContent = dYaw > 0 ? `◀ 往左轉尋找 ${st.short}` : `往右轉尋找 ${st.short} ▶`;
+    } else {
+      el.style.display = 'none';
+    }
+  }
+
+  function detectFocusTarget() {
+    let best = null, bestScore = 999;
+    const fx = -Math.sin(state.yaw), fz = -Math.cos(state.yaw);
+    for (const [id, st] of Object.entries(STATIONS)) {
+      if (st.act !== state.act) continue;
+      const dx = st.x - state.px, dz = st.z - state.pz, dist = Math.hypot(dx, dz);
+      if (dist < 7.2) {
+        const dot = (dx * fx + dz * fz) / Math.max(dist, 0.01);
+        if (dot > 0.42 && dist < bestScore) { bestScore = dist; best = { id, ...st }; }
+      }
+    }
+    state.focusTarget = best;
+    const pill = document.getElementById('focus-pill'), ch = document.getElementById('crosshair'), btn = document.getElementById('interact-btn');
+    if (best) {
+      pill.textContent = best.label; pill.classList.add('show'); ch.classList.add('active');
+      btn.textContent = best.type === 'dialogue' ? '💬 與角色對話' : '📖 查看課本重點';
+      btn.classList.add('show');
+    } else {
+      pill.classList.remove('show'); ch.classList.remove('active'); btn.classList.remove('show');
+    }
+  }
+
+  function triggerInteract() {
+    if (!state.focusTarget) return;
+    AudioEngine.playClick();
+    const t = state.focusTarget;
+    if (t.type === 'dialogue') {
+      state.dialogueQueue = t.lines; state.dialogueIdx = 0; state.dialogueStation = t.id;
+      state.dialogueView = { x: t.viewX, z: t.viewZ };
+      showCurrentDialogue();
+    } else if (t.type === 'info') {
+      document.getElementById('info-title').textContent = t.title;
+      document.getElementById('info-body').innerHTML = t.body;
+      document.getElementById('info-modal').classList.add('show');
+      markVisited(t.id);
+    } else if (t.type === 'timeline') {
+      openTimelineModal();
+      markVisited(t.id);
+    } else if (t.type === 'planner') {
+      document.getElementById('planner-modal').classList.add('show');
+      markVisited(t.id);
+    }
+  }
+
+  function markVisited(id) {
+    state.visited[id] = true;
+    updateHUD();
+    const actStations = Object.entries(STATIONS).filter(([, s]) => s.act === state.act);
+    if (actStations.every(([sid]) => state.visited[sid]) && !state.quizDone[state.act]) {
+      setTimeout(() => openQuiz(state.act), 350);
+    }
+  }
+
+  function showCurrentDialogue() {
+    const line = state.dialogueQueue[state.dialogueIdx];
+    state.camFocusRole = line.focus; state.activeCue = line.cue || 'idle';
+    document.getElementById('dlg-speaker').textContent = line.speaker;
+    const el = document.getElementById('dlg-text');
+    el.innerHTML = line.text.replace(/\[\[(.+?)\]\]/g, (_, w) => `<span class="vocab-link" data-word="${w}">${w}</span>`);
+    el.querySelectorAll('.vocab-link').forEach((sp) => sp.addEventListener('click', () => showVocabCard(sp.dataset.word)));
+    document.getElementById('dlg-next-btn').textContent = state.dialogueIdx === state.dialogueQueue.length - 1 ? '完成對話 ✓' : '下一句 ▶';
+    document.getElementById('dialogue-bar').classList.add('show');
+  }
+
+  function showVocabCard(w) {
+    const c = VOCAB_CARDS[w]; if (!c) return; AudioEngine.playClick();
+    document.getElementById('vocab-title').textContent = `語詞小卡：${w}`;
+    document.getElementById('vocab-zhuyin').textContent = c.zhuyin;
+    document.getElementById('vocab-desc').textContent = c.desc;
+    document.getElementById('vocab-modal').classList.add('show');
+  }
+  document.getElementById('vocab-close-btn').addEventListener('click', () => document.getElementById('vocab-modal').classList.remove('show'));
+  document.getElementById('info-close-btn').addEventListener('click', () => { document.getElementById('info-modal').classList.remove('show'); aimTowardNextUnvisited(); });
+  document.getElementById('dlg-speak-btn').addEventListener('click', () => {
+    if (!('speechSynthesis' in window) || !state.dialogueQueue) return;
+    window.speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(state.dialogueQueue[state.dialogueIdx].text.replace(/\[\[|\]\]/g, ''));
+    u.lang = 'zh-TW'; u.rate = 0.95; window.speechSynthesis.speak(u);
+  });
+  document.getElementById('dlg-next-btn').addEventListener('click', () => {
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    AudioEngine.playClick();
+    state.dialogueIdx++;
+    if (state.dialogueIdx >= state.dialogueQueue.length) {
+      document.getElementById('dialogue-bar').classList.remove('show');
+      const sid = state.dialogueStation;
+      state.dialogueQueue = null; state.camFocusRole = null; state.activeCue = 'idle';
+      markVisited(sid);
+      aimTowardNextUnvisited();
+    } else showCurrentDialogue();
+  });
+
+  // P.73 1~12月互動時間軸
+  function openTimelineModal() {
+    const grid = document.getElementById('month-grid'); grid.innerHTML = '';
+    P73_MONTHS.forEach((item, idx) => {
+      const b = document.createElement('button');
+      b.className = 'month-btn' + (idx === 1 ? ' active' : '');
+      b.textContent = `${item.m}月`;
+      b.addEventListener('click', () => {
+        grid.querySelectorAll('.month-btn').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        renderMonthDetail(item);
+      });
+      grid.appendChild(b);
+    });
+    renderMonthDetail(P73_MONTHS[1]);
+    document.getElementById('timeline-modal').classList.add('show');
+  }
+  function renderMonthDetail(item) {
+    document.getElementById('timeline-detail').innerHTML =
+      `<strong>📌 ${item.m} 月份對照</strong><br>🌾 <strong>漢人（種稻）</strong>：${item.han}<br>🐟 <strong>雅美族／達悟族（飛魚）</strong>：${item.dawu}`;
+  }
+  document.getElementById('timeline-btn').addEventListener('click', () => { AudioEngine.playClick(); openTimelineModal(); });
+  document.getElementById('timeline-close-btn').addEventListener('click', () => document.getElementById('timeline-modal').classList.remove('show'));
+
+  // 幕落測驗
+  let qAct = 1, qIdx = 0;
+  function openQuiz(actNum) { qAct = actNum; qIdx = 0; renderQuiz(); document.getElementById('quiz-modal').classList.add('show'); }
+  function renderQuiz() {
+    const list = ACT_QUIZZES[qAct], it = list[qIdx];
+    document.getElementById('quiz-title').textContent = `第 ${qAct} 幕檢核小測驗（${qIdx + 1}/${list.length}）`;
+    document.getElementById('quiz-q').textContent = it.q;
+    document.getElementById('quiz-fb').textContent = '';
+    const oe = document.getElementById('quiz-opts'); oe.innerHTML = '';
+    it.opts.forEach((o, i) => {
+      const b = document.createElement('button'); b.className = 'quiz-opt'; b.textContent = `${['A','B','C'][i]}. ${o}`;
+      b.addEventListener('click', () => {
+        if (i === it.ans) {
+          AudioEngine.playSuccess(); qIdx++;
+          if (qIdx >= list.length) {
+            document.getElementById('quiz-modal').classList.remove('show');
+            state.quizDone[qAct] = true;
+            if (qAct < 3) advanceToAct(qAct + 1);
+            else document.getElementById('planner-modal').classList.add('show');
+          } else renderQuiz();
+        } else { AudioEngine.playWrong(); document.getElementById('quiz-fb').textContent = `💡 再想想看：${it.hint}`; }
+      });
+      oe.appendChild(b);
+    });
+  }
+
+  function advanceToAct(nextAct) {
+    const fade = document.getElementById('fade-overlay'); fade.classList.add('active'); AudioEngine.playPortal();
+    setTimeout(() => {
+      state.act = nextAct; state.px = 0; state.pz = 6.5;
+      const first = Object.entries(STATIONS).find(([, s]) => s.act === nextAct);
+      state.yaw = first ? Math.atan2(-(first[1].x - state.px), -(first[1].z - state.pz)) : 0;
+      state.autoLookYaw = null;
+      state.sunPhase = nextAct === 2 ? 0.25 : (nextAct === 3 ? 0.75 : 0.06);
+      updateHUD(); fade.classList.remove('active');
+    }, 360);
+  }
+
+  document.getElementById('planner-submit-btn').addEventListener('click', () => {
+    const q1 = document.getElementById('p-q1').value, q2 = document.getElementById('p-q2').value;
+    if (q1 !== 'lunar' || q2 !== 'solar') {
+      AudioEngine.playWrong();
+      document.getElementById('planner-fb').textContent = '💡 提示：長輩挑結婚吉日通常看農民曆，學校期末考與放寒假則是配合陽曆（國曆）喔！';
+      return;
+    }
+    AudioEngine.playSuccess();
+    document.getElementById('planner-modal').classList.remove('show');
+    document.getElementById('summary-modal').classList.add('show');
+  });
+  document.getElementById('summary-close-btn').addEventListener('click', () => document.getElementById('summary-modal').classList.remove('show'));
+
+  document.getElementById('start-btn').addEventListener('click', () => {
+    AudioEngine.init(); AudioEngine.playClick(); state.started = true;
+    const first = getNextTarget();
+    if (first) state.yaw = Math.atan2(-(first[1].x - state.px), -(first[1].z - state.pz));
+    document.getElementById('launch-screen').classList.add('hidden'); updateHUD();
+  });
+  document.getElementById('time-btn').addEventListener('click', () => { AudioEngine.playClick(); state.sunPhase = (state.sunPhase + 0.25) % 1; updateHUD(); });
+  document.getElementById('mute-btn').addEventListener('click', (e) => { e.target.textContent = AudioEngine.toggleMute() ? '🔇 靜音中' : '🔊 音效開'; });
+  document.getElementById('interact-btn').addEventListener('click', triggerInteract);
+
+  // =========================================================================
+  // 8. 主迴圈
+  // =========================================================================
+  const lampPositions = new Float32Array([-14, 2.2, -13, 19.2, 0.8, 0.2, 0, 2, 0, 2, 2.2, -9]);
+  let lastTime = performance.now();
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (contextLost) return;
+    const dt = Math.min(0.05, (now - lastTime) * 0.001); lastTime = now; const t = now * 0.001;
+
+    state.fpsFrames++;
+    if (now - state.fpsLast > 2000) {
+      if (state.fpsFrames * 1000 / (now - state.fpsLast) < 25) state.lowPower = true;
+      state.fpsFrames = 0; state.fpsLast = now;
+    }
+    const dpr = Math.min(state.lowPower ? 1.0 : 1.75, window.devicePixelRatio || 1);
+    const w = Math.floor(canvas.clientWidth * dpr), h = Math.floor(canvas.clientHeight * dpr);
+    if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
+    gl.viewport(0, 0, w, h);
+
+    if (state.started && !state.dialogueQueue) {
+      let mx = joyX, mz = joyY;
+      if (keys['KeyW'] || keys['ArrowUp']) mz -= 1; if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1; if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+      const ml = Math.hypot(mx, mz);
+      if (ml > 0.05) {
+        mx /= Math.max(1, ml); mz /= Math.max(1, ml);
+        const spd = (keys['ShiftLeft'] || keys['ShiftRight']) ? 7.5 : 4.8;
+        const cy = Math.cos(state.yaw), sy = Math.sin(state.yaw);
+        let nx = state.px + (mx * cy + mz * sy) * spd * dt;
+        let nz = state.pz + (-mx * sy + mz * cy) * spd * dt;
+        const r = Math.hypot(nx, nz); if (r > 14.2) { nx *= 14.2/r; nz *= 14.2/r; }
+        if (state.act === 1 && nx > 10.5) nx = 10.5;
+        state.px = nx; state.pz = nz; state.py = 1.20 + Math.sin(t * 10) * 0.015;
+        state.autoLookYaw = null;
+        state.stepTimer += dt; if (state.stepTimer > 0.36) { state.stepTimer = 0; AudioEngine.playStep(); }
+      } else state.py += (1.20 - state.py) * 0.15;
+      if (state.autoLookYaw !== null) {
+        const dYaw = Math.atan2(Math.sin(state.autoLookYaw - state.yaw), Math.cos(state.autoLookYaw - state.yaw));
+        state.yaw += dYaw * 0.12;
+        if (Math.abs(dYaw) < 0.015) state.autoLookYaw = null;
+      }
+      detectFocusTarget();
+      updateTurnHint();
+    } else if (state.dialogueQueue && state.camFocusRole) {
+      state.px += (state.dialogueView.x - state.px) * 0.08;
+      state.pz += (state.dialogueView.z - state.pz) * 0.08;
+      state.py += (1.20 - state.py) * 0.12;
+      const ro = ROLES[state.camFocusRole], tYaw = Math.atan2(-(ro.x - state.px), -(ro.z - state.pz));
+      const dYaw = Math.atan2(Math.sin(tYaw - state.yaw), Math.cos(tYaw - state.yaw));
+      state.yaw += dYaw * 0.12; state.pitch += (-0.04 - state.pitch) * 0.12;
+    }
+
+    AudioEngine.updateAmbient(state.px, state.act, t);
+    perspMat4(matProj, 1.05, w / Math.max(1, h), 0.1, 260.0);
+    composeTRS(matTemp, state.px, state.py, state.pz, state.pitch, state.yaw, 0, 1, 1, 1);
+    invertMat4(matView, matTemp); mulMat4(matVP, matProj, matView); invertMat4(invVP, matVP);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    gl.disable(gl.DEPTH_TEST); gl.useProgram(skyProg);
+    gl.uniformMatrix4fv(uSkyInvVP, false, invVP); gl.uniform1f(uSkyTime, t); gl.uniform1f(uSkySunPhase, state.sunPhase);
+    gl.bindVertexArray(skyVAO); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+    gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.useProgram(mainProg); gl.uniformMatrix4fv(uVP, false, matVP);
+    gl.uniform3f(uCamPos, state.px, state.py, state.pz); gl.uniform1f(uTime, t);
+    gl.uniform1f(uSunPhase, state.sunPhase); gl.uniform3fv(uLampPosLoc, lampPositions);
+
+    if (state.act === 1) drawAct1Scene(t);
+    else if (state.act === 2) drawAct2Scene(t);
+    else drawAct3Scene(t);
+    drawGuidePathAndBeacons(state.act, t);
+    drawSharedMountains();
+  }
+  requestAnimationFrame(loop);
+
+  window.__STAGE_DEBUG__ = {
+    getState: () => ({ act: state.act, px: state.px, pz: state.pz, visited: Object.keys(state.visited) }),
+    jumpAct: (a) => advanceToAct(a),
+    openTimeline: () => openTimelineModal(),
+    openPlanner: () => document.getElementById('planner-modal').classList.add('show'),
+    focusStation: (id) => {
+      const st = STATIONS[id]; if (!st) return;
+      state.px = st.viewX || st.x; state.pz = st.viewZ || (st.z + 3.8);
+      if (st.type === 'dialogue') {
+        state.dialogueQueue = st.lines; state.dialogueIdx = 0; state.dialogueStation = id;
+        state.dialogueView = { x: st.viewX, z: st.viewZ }; showCurrentDialogue();
+      }
+    }
+  };
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+.DS_Store
+Thumbs.db
+.env
+.env.*
+*.pem
+*.key
+*credentials*.json
+node_modules/
+__pycache__/
+*.pyc
+scratch/
+tmp_*
+# 嚴禁提交出版社教科書與習作版權檔案
+*.pdf
+*.zip
