@@ -520,15 +520,15 @@
   // 角色座標（緊湊 14m 舞台內，面對 +Z，鏡頭皆在前方）
   const ROLES = {
     // 第 1 幕
-    farmer: { act: 1, name: '農夫阿公',   x: -7.5, z: -4.5, yaw: 0.15, robe: [0.36, 0.28, 0.18], belt: [0.22, 0.16, 0.10], hat: 'straw', prop: 'hoe' },
-    elder:  { act: 1, name: '達悟族長老', x: 8.0,  z: -2.5, yaw: -0.35, robe: [0.88, 0.85, 0.80], belt: [0.75, 0.20, 0.16], hat: 'band',  prop: 'torch' },
+    farmer: { act: 1, name: '農夫阿公',   x: -7.5, z: -4.5, yaw: 0.15, robe: [0.46, 0.36, 0.24], pants: [0.24, 0.26, 0.32], belt: [0.26, 0.18, 0.10], hair: [0.76, 0.76, 0.78], beard: true,  towel: true,  mat: 19, hat: 'straw',   prop: 'hoe' },
+    elder:  { act: 1, name: '達悟族長老', x: 8.0,  z: -2.5, yaw: -0.35,robe: [0.92, 0.90, 0.86], pants: [0.20, 0.20, 0.24], belt: [0.80, 0.20, 0.16], hair: [0.72, 0.72, 0.74], beard: true,  towel: false, mat: 20, hat: 'band',    prop: 'torch' },
     // 第 2 幕
-    rukai:  { act: 2, name: '魯凱族長輩', x: -8.5, z: -3.0, yaw: 0.2,  robe: [0.16, 0.18, 0.24], belt: [0.82, 0.22, 0.18], hat: 'feather', prop: 'spear' },
-    bunun:  { act: 2, name: '布農族族人', x: -2.8, z: -5.5, yaw: 0.05, robe: [0.20, 0.22, 0.30], belt: [0.85, 0.65, 0.22], hat: 'band',  prop: 'knife' },
-    chief:  { act: 2, name: '漢人長輩',   x: 3.5,  z: -5.5, yaw: -0.05, robe: [0.22, 0.36, 0.48], belt: [0.18, 0.18, 0.22], hat: 'cap',   prop: 'book' },
+    rukai:  { act: 2, name: '魯凱族長輩', x: -8.5, z: -3.0, yaw: 0.2,  robe: [0.14, 0.16, 0.26], pants: [0.14, 0.15, 0.20], belt: [0.84, 0.22, 0.18], hair: [0.22, 0.20, 0.20], beard: false, towel: false, mat: 21, hat: 'feather', prop: 'spear' },
+    bunun:  { act: 2, name: '布農族族人', x: -2.8, z: -5.5, yaw: 0.05, robe: [0.18, 0.20, 0.28], pants: [0.18, 0.18, 0.22], belt: [0.88, 0.68, 0.22], hair: [0.18, 0.16, 0.16], beard: false, towel: false, mat: 22, hat: 'band',    prop: 'knife' },
+    chief:  { act: 2, name: '漢人長輩',   x: 3.5,  z: -5.5, yaw: -0.05,robe: [0.20, 0.34, 0.48], pants: [0.18, 0.20, 0.26], belt: [0.18, 0.18, 0.22], hair: [0.76, 0.76, 0.78], beard: true,  towel: false, mat: 23, hat: 'cap',     prop: 'book' },
     // 第 3 幕
-    student:{ act: 3, name: '現代小學生', x: -7.5, z: -5.5, yaw: 0.15, robe: [0.24, 0.52, 0.86], belt: [0.95, 0.78, 0.28], hat: 'cap',   prop: 'book' },
-    clerk:  { act: 3, name: '超商店員',   x: 1.5,  z: -5.5, yaw: 0.0,  robe: [0.16, 0.52, 0.38], belt: [0.15, 0.24, 0.32], hat: 'visor', prop: 'scanner' }
+    student:{ act: 3, name: '現代小學生', x: -7.5, z: -5.5, yaw: 0.15, robe: [0.24, 0.54, 0.88], pants: [0.20, 0.26, 0.40], belt: [0.95, 0.78, 0.28], hair: [0.16, 0.14, 0.14], beard: false, towel: false, mat: 24, hat: 'cap',     prop: 'book', bag: true },
+    clerk:  { act: 3, name: '超商店員',   x: 1.5,  z: -5.5, yaw: 0.0,  robe: [0.16, 0.52, 0.38], pants: [0.18, 0.20, 0.24], belt: [0.95, 0.52, 0.14], hair: [0.18, 0.15, 0.14], beard: false, towel: false, mat: 25, hat: 'visor',   prop: 'scanner' }
   };
 
   // 所有可互動站點（緊湊圍合舞台：半徑 6–10m，一眼看盡）
@@ -766,7 +766,7 @@
   if (!gl) { document.getElementById('webgl-error').style.display = 'flex'; return; }
 
   let skyProg, mainProg, uSkyInvVP, uSkyTime, uSkySunPhase;
-  let uVP, uModel, uCamPos, uBaseColor, uMatType, uTime, uSunPhase, uSway, uLampPosLoc;
+  let uVP, uModel, uCamPos, uBaseColor, uMatType, uTime, uSunPhase, uSway, uLowPowerLoc, uLampPosLoc;
   let boxMesh, cylMesh, coneMesh, sphMesh, quadMesh, boatMesh, skyVAO, skyVBO;
 
   function compileShader(type, src) {
@@ -852,7 +852,7 @@
   uniform vec3 uCamPos; uniform vec3 uBaseColor;
   // 0:草地 1:織物/稻草 2:原木 3:紅磚 4:石材/沙/柏油 5:肌膚 6:自發光 7:金屬 8:海面 9:暗影 10:拼板舟 11:木刻畫曆 12:農民曆/陽曆牆
   uniform int uMatType;
-  uniform float uTime; uniform float uSunPhase; uniform vec3 uLampPos[4];
+  uniform float uTime; uniform float uSunPhase; uniform int uLowPower; uniform vec3 uLampPos[4];
   out vec4 fragColor;
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -983,6 +983,61 @@
       albedo *= (0.90 + scale * 0.12);
       bump = scale * 0.10;
       rough = 0.35;
+    } else if (uMatType == 18) {
+      // 錐形竹編斗笠：放射狀竹篾＋同心圓竹編＋深色帽沿滾邊
+      float rad = sin(vUV.x * 62.83) * 0.5 + 0.5;
+      float ring = sin(vUV.y * 44.0) * 0.5 + 0.5;
+      float weave = mix(rad, ring, 0.5);
+      albedo *= mix(0.76, 1.18, weave);
+      if (vUV.y < 0.12) albedo = vec3(0.42, 0.26, 0.12);
+      bump = (weave - 0.5) * 0.16; rough = 0.78;
+    } else if (uMatType == 19) {
+      // 農夫粗麻斜襟汗衫：斜襟線＋麻布經緯織紋
+      float linen = uLowPower == 1 ? 0.5 : (sin(vUV.x * 60.0) * sin(vUV.y * 60.0) * 0.5 + 0.5);
+      albedo *= mix(0.84, 1.12, linen);
+      if (abs(vUV.x - (0.48 + (1.0 - vUV.y) * 0.14)) < 0.03) albedo *= 0.55;
+      if (vUV.y > 0.88) albedo = vec3(0.32, 0.24, 0.15);
+      bump = (linen - 0.5) * 0.10; rough = 0.88;
+    } else if (uMatType == 20) {
+      // 達悟族傳統黑白橫條紋背心＋紅邊飾
+      float stripe = step(0.5, fract(vUV.y * 5.5));
+      albedo = mix(vec3(0.14, 0.15, 0.18), vec3(0.94, 0.92, 0.88), stripe);
+      if (vUV.y < 0.12 || vUV.y > 0.90) albedo = vec3(0.82, 0.18, 0.16);
+      rough = 0.82;
+    } else if (uMatType == 21) {
+      // 魯凱族幾何圖騰族服：深藍底＋紅黃白菱形百步蛇圖騰帶
+      float d = abs(fract(vUV.x * 6.0) - 0.5) + abs(fract(vUV.y * 4.0) - 0.5);
+      if (vUV.y > 0.55 && vUV.y < 0.82) {
+        albedo = d < 0.22 ? vec3(0.95, 0.78, 0.20) : (d < 0.38 ? vec3(0.86, 0.18, 0.16) : vec3(0.96, 0.95, 0.92));
+      } else if (vUV.y < 0.14) {
+        albedo = vec3(0.86, 0.20, 0.18);
+      }
+      rough = 0.80;
+    } else if (uMatType == 22) {
+      // 布農族傳統織布條紋背心：紅黑白藍織紋
+      float band = fract(vUV.y * 4.0);
+      if (vUV.y > 0.25 && vUV.y < 0.82) {
+        albedo = band < 0.25 ? vec3(0.84, 0.18, 0.16) : (band < 0.5 ? vec3(0.94, 0.92, 0.88) : (band < 0.75 ? vec3(0.14, 0.16, 0.22) : vec3(0.20, 0.42, 0.74)));
+      }
+      rough = 0.82;
+    } else if (uMatType == 23) {
+      // 漢人對襟盤扣唐裝：中線盤扣＋暗紋綢緞光澤
+      float silk = uLowPower == 1 ? 0.5 : (sin(vUV.x * 28.0 + vUV.y * 28.0) * 0.5 + 0.5);
+      albedo *= mix(0.90, 1.12, silk);
+      if (abs(vUV.x - 0.5) < 0.025) albedo = vec3(0.12, 0.18, 0.26);
+      if (abs(vUV.x - 0.5) < 0.08 && fract(vUV.y * 4.5) < 0.16) albedo = vec3(0.92, 0.78, 0.34);
+      rough = 0.46;
+    } else if (uMatType == 24) {
+      // 現代小學生制服：白色衣領＋深色書包肩帶
+      if (vUV.y > 0.84) albedo = vec3(0.96, 0.96, 0.98);
+      else if (abs(vUV.x - 0.30) < 0.05 || abs(vUV.x - 0.70) < 0.05) albedo = vec3(0.18, 0.24, 0.36);
+      rough = 0.76;
+    } else if (uMatType == 25) {
+      // 超商店員制服圍裙：橙白條紋＋胸前名牌
+      if (vUV.y > 0.65 && vUV.y < 0.76) albedo = vec3(0.95, 0.50, 0.14);
+      else if (vUV.y > 0.76 && vUV.y < 0.81) albedo = vec3(0.96, 0.96, 0.96);
+      if (vUV.x > 0.54 && vUV.x < 0.70 && vUV.y > 0.50 && vUV.y < 0.62) albedo = vec3(0.98, 0.96, 0.88);
+      rough = 0.70;
     } else if (uMatType == 6) {
       fragColor = vec4(aces(albedo * (1.5 + sin(uTime * 3.2) * 0.25)), 1.0); return;
     }
@@ -1069,6 +1124,7 @@
     uCamPos = gl.getUniformLocation(mainProg, 'uCamPos'); uBaseColor = gl.getUniformLocation(mainProg, 'uBaseColor');
     uMatType = gl.getUniformLocation(mainProg, 'uMatType'); uTime = gl.getUniformLocation(mainProg, 'uTime');
     uSunPhase = gl.getUniformLocation(mainProg, 'uSunPhase'); uSway = gl.getUniformLocation(mainProg, 'uSway');
+    uLowPowerLoc = gl.getUniformLocation(mainProg, 'uLowPower');
     uLampPosLoc = gl.getUniformLocation(mainProg, 'uLampPos');
 
     skyVAO = gl.createVertexArray(); gl.bindVertexArray(skyVAO);
@@ -1132,57 +1188,104 @@
   function drawDetailedCharacter(key, time) {
     const c = ROLES[key];
     const speaking = state.dialogueQueue && state.camFocusRole === key;
-    const talkOpen = speaking ? (0.04 + 0.05 * Math.abs(Math.sin(time * 11))) : 0.01;
-    const breath = Math.sin(time * 2.2 + c.x) * 0.015;
+    const talkOpen = speaking ? (0.04 + 0.05 * Math.abs(Math.sin(time * 11))) : 0.014;
+    const breath = Math.sin(time * 2.4 + c.x) * 0.016;
     let yaw = c.yaw;
     const dx = state.px - c.x, dz = state.pz - c.z;
     if (Math.hypot(dx, dz) < 6.5 && !speaking) {
       const ty = Math.atan2(dx, dz), dy = Math.atan2(Math.sin(ty - c.yaw), Math.cos(ty - c.yaw));
       yaw = c.yaw + dy * 0.55;
     }
-    drawShadow(c.x, c.z, 1.0, 1.0, 0.48);
+    drawShadow(c.x, c.z, 1.05, 1.05, 0.48);
     const cue = speaking ? state.activeCue : 'idle';
-    const nod = (cue === 'nod') ? Math.sin(time * 7) * 0.14 : 0;
-    const armLift = (cue === 'wave' || cue === 'point' || cue === 'torch') ? -0.95 + Math.sin(time * 5) * 0.22 : -0.15;
+    const nod = (cue === 'nod') ? Math.sin(time * 7) * 0.14 : Math.sin(time * 1.4 + c.x) * 0.03;
+    const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
 
-    drawMesh(cylMesh, c.x - 0.12, 0.25, c.z, 0, yaw, 0, 0.14, 0.5, 0.14, 0.22, 0.22, 0.26, 1, 0);
-    drawMesh(cylMesh, c.x + 0.12, 0.25, c.z, 0, yaw, 0, 0.14, 0.5, 0.14, 0.22, 0.22, 0.26, 1, 0);
-    drawMesh(cylMesh, c.x, 0.72 + breath, c.z, 0, yaw, 0, 0.48, 0.58, 0.36, c.robe[0], c.robe[1], c.robe[2], 1, 0);
-    drawMesh(cylMesh, c.x, 0.56 + breath, c.z, 0, yaw, 0, 0.50, 0.09, 0.38, c.belt[0], c.belt[1], c.belt[2], 1, 0);
+    // 1. 鞋子與雙腿褲管
+    drawMesh(boxMesh, c.x - rx*0.12 + fx*0.04, 0.06, c.z - rz*0.12 + fz*0.04, 0, yaw, 0, 0.15, 0.10, 0.22, 0.16, 0.14, 0.14, 4, 0);
+    drawMesh(boxMesh, c.x + rx*0.12 + fx*0.04, 0.06, c.z + rz*0.12 + fz*0.04, 0, yaw, 0, 0.15, 0.10, 0.22, 0.16, 0.14, 0.14, 4, 0);
+    drawMesh(cylMesh, c.x - rx*0.12, 0.29, c.z - rz*0.12, 0, yaw, 0, 0.15, 0.42, 0.15, c.pants[0], c.pants[1], c.pants[2], 1, 0);
+    drawMesh(cylMesh, c.x + rx*0.12, 0.29, c.z + rz*0.12, 0, yaw, 0, 0.15, 0.42, 0.15, c.pants[0], c.pants[1], c.pants[2], 1, 0);
 
-    const headY = 1.22 + breath, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
-    drawMesh(sphMesh, c.x, headY, c.z, nod, yaw, 0, 0.40, 0.38, 0.38, 0.94, 0.78, 0.65, 5, 0);
-    drawMesh(sphMesh, c.x + fx*0.17 - rx*0.08, headY+0.03, c.z + fz*0.17 - rz*0.08, 0, yaw, 0, 0.055, 0.06, 0.04, 0.12, 0.10, 0.10, 0, 0);
-    drawMesh(sphMesh, c.x + fx*0.17 + rx*0.08, headY+0.03, c.z + fz*0.17 + rz*0.08, 0, yaw, 0, 0.055, 0.06, 0.04, 0.12, 0.10, 0.10, 0, 0);
-    drawMesh(boxMesh, c.x + fx*0.18, headY-0.07, c.z + fz*0.18, 0, yaw, 0, 0.09, talkOpen, 0.04, 0.65, 0.25, 0.22, 0, 0);
-
-    if (c.hat === 'straw') {
-      drawMesh(cylMesh, c.x, headY+0.20, c.z, 0, yaw, 0, 0.76, 0.06, 0.76, 0.84, 0.72, 0.40, 1, 0);
-      drawMesh(cylMesh, c.x, headY+0.27, c.z, 0, yaw, 0, 0.42, 0.12, 0.42, 0.82, 0.68, 0.35, 1, 0);
-    } else if (c.hat === 'band') {
-      drawMesh(cylMesh, c.x, headY+0.11, c.z, 0, yaw, 0, 0.42, 0.08, 0.40, 0.82, 0.20, 0.16, 1, 0);
-    } else if (c.hat === 'feather') {
-      drawMesh(cylMesh, c.x, headY+0.14, c.z, 0, yaw, 0, 0.42, 0.08, 0.40, 0.86, 0.24, 0.18, 1, 0);
-      drawMesh(boxMesh, c.x - rx*0.18, headY+0.30, c.z - rz*0.18, 0, yaw, 0.3, 0.06, 0.28, 0.03, 0.96, 0.96, 0.94, 5, 0);
-    } else if (c.hat === 'cap') {
-      drawMesh(cylMesh, c.x, headY+0.18, c.z, 0, yaw, 0, 0.40, 0.12, 0.40, 0.25, 0.28, 0.35, 1, 0);
-    } else if (c.hat === 'visor') {
-      drawMesh(cylMesh, c.x, headY+0.16, c.z, 0, yaw, 0, 0.40, 0.10, 0.40, 0.14, 0.46, 0.34, 1, 0);
-      drawMesh(boxMesh, c.x + fx*0.18, headY+0.12, c.z + fz*0.18, 0, yaw, 0, 0.26, 0.03, 0.16, 0.95, 0.52, 0.14, 0, 0);
+    // 2. 軀幹（專屬族群／職業紋理 c.mat）＋圓潤衣肩＋腰帶＋領口＋脖子
+    drawMesh(cylMesh, c.x, 0.74 + breath, c.z, 0, yaw, 0, 0.48, 0.56, 0.34, c.robe[0], c.robe[1], c.robe[2], c.mat, 0);
+    drawMesh(sphMesh, c.x, 0.99 + breath, c.z, 0, yaw, 0, 0.50, 0.16, 0.34, c.robe[0], c.robe[1], c.robe[2], c.mat, 0); // 圓肩
+    drawMesh(cylMesh, c.x, 0.57 + breath, c.z, 0, yaw, 0, 0.50, 0.09, 0.36, c.belt[0], c.belt[1], c.belt[2], 1, 0); // 腰帶
+    drawMesh(cylMesh, c.x, 1.07 + breath, c.z, 0, yaw, 0, 0.16, 0.14, 0.16, 0.92, 0.76, 0.63, 5, 0); // 脖子
+    // 農夫肩膀白毛巾 / 小學生書包
+    if (c.towel) {
+      drawMesh(boxMesh, c.x - rx*0.17, 0.94 + breath, c.z - rz*0.17 + fz*0.04, 0.1, yaw, 0, 0.14, 0.30, 0.28, 0.95, 0.94, 0.90, 1, 0);
+    }
+    if (c.bag) {
+      drawMesh(boxMesh, c.x - fx*0.22, 0.76 + breath, c.z - fz*0.22, 0, yaw, 0, 0.34, 0.38, 0.16, 0.18, 0.26, 0.42, 1, 0);
     }
 
-    const hx = c.x + rx*0.30 + fx*0.14, hz = c.z + rz*0.30 + fz*0.14, hy = 0.84 + breath - Math.sin(armLift)*0.18;
-    drawMesh(cylMesh, hx, hy, hz, armLift, yaw, 0, 0.11, 0.38, 0.11, c.robe[0], c.robe[1], c.robe[2], 1, 0);
+    // 3. 頭部、耳朵、頭髮、極簡 Q 版五官（圓點眼＋眉毛＋嘴巴＋長輩白鬍鬚）
+    const headY = 1.26 + breath;
+    drawMesh(sphMesh, c.x, headY, c.z, nod, yaw, 0, 0.40, 0.39, 0.38, 0.95, 0.79, 0.66, 5, 0);
+    // 雙耳
+    drawMesh(sphMesh, c.x - rx*0.20, headY - 0.01, c.z - rz*0.20, 0, yaw, 0, 0.08, 0.10, 0.07, 0.92, 0.74, 0.60, 5, 0);
+    drawMesh(sphMesh, c.x + rx*0.20, headY - 0.01, c.z + rz*0.20, 0, yaw, 0, 0.08, 0.10, 0.07, 0.92, 0.74, 0.60, 5, 0);
+    // 後腦頭髮與瀏海
+    drawMesh(sphMesh, c.x - fx*0.04, headY + 0.05, c.z - fz*0.04, 0, yaw, 0, 0.41, 0.36, 0.39, c.hair[0], c.hair[1], c.hair[2], 1, 0);
+    // 雙眼、眉毛、嘴巴
+    drawMesh(sphMesh, c.x + fx*0.17 - rx*0.08, headY + 0.02, c.z + fz*0.17 - rz*0.08, 0, yaw, 0, 0.052, 0.056, 0.036, 0.10, 0.09, 0.09, 0, 0);
+    drawMesh(sphMesh, c.x + fx*0.17 + rx*0.08, headY + 0.02, c.z + fz*0.17 + rz*0.08, 0, yaw, 0, 0.052, 0.056, 0.036, 0.10, 0.09, 0.09, 0, 0);
+    drawMesh(boxMesh, c.x + fx*0.18 - rx*0.08, headY + 0.085, c.z + fz*0.18 - rz*0.08, 0, yaw, 0.10, 0.08, 0.022, 0.02, c.hair[0], c.hair[1], c.hair[2], 0, 0);
+    drawMesh(boxMesh, c.x + fx*0.18 + rx*0.08, headY + 0.085, c.z + fz*0.18 + rz*0.08, 0, yaw, -0.10, 0.08, 0.022, 0.02, c.hair[0], c.hair[1], c.hair[2], 0, 0);
+    drawMesh(boxMesh, c.x + fx*0.18, headY - 0.075, c.z + fz*0.18, 0, yaw, 0, 0.085, talkOpen, 0.035, 0.65, 0.24, 0.20, 0, 0);
+    // 長輩白鬍鬚
+    if (c.beard) {
+      drawMesh(sphMesh, c.x + fx*0.16, headY - 0.13, c.z + fz*0.16, 0, yaw, 0, 0.18, 0.11, 0.10, 0.90, 0.90, 0.92, 1, 0);
+    }
+
+    // 4. 帽冠（真實錐形竹編斗笠 uMatType=18 / 頭帶 / 羽毛百合 / 瓜皮帽 / 遮陽帽）
+    if (c.hat === 'straw') {
+      drawMesh(coneMesh, c.x, headY + 0.25, c.z, 0, yaw, 0, 0.92, 0.28, 0.92, 0.88, 0.74, 0.40, 18, 0);
+    } else if (c.hat === 'band') {
+      drawMesh(cylMesh, c.x, headY + 0.12, c.z, 0, yaw, 0, 0.43, 0.08, 0.41, 0.84, 0.20, 0.16, 21, 0);
+    } else if (c.hat === 'feather') {
+      drawMesh(cylMesh, c.x, headY + 0.13, c.z, 0, yaw, 0, 0.43, 0.09, 0.41, 0.86, 0.22, 0.18, 21, 0);
+      drawMesh(coneMesh, c.x - rx*0.18, headY + 0.30, c.z - rz*0.18, 0, yaw, 0.35, 0.08, 0.32, 0.05, 0.96, 0.96, 0.94, 5, 0);
+      drawMesh(sphMesh, c.x + rx*0.16, headY + 0.20, c.z + rz*0.16, 0, yaw, 0, 0.12, 0.12, 0.12, 0.98, 0.94, 0.78, 5, 0); // 百合花飾
+    } else if (c.hat === 'cap') {
+      drawMesh(sphMesh, c.x, headY + 0.14, c.z, 0, yaw, 0, 0.42, 0.22, 0.42, 0.22, 0.26, 0.36, 1, 0);
+      drawMesh(boxMesh, c.x + fx*0.18, headY + 0.12, c.z + fz*0.18, 0, yaw, 0, 0.26, 0.03, 0.18, 0.22, 0.26, 0.36, 1, 0);
+    } else if (c.hat === 'visor') {
+      drawMesh(cylMesh, c.x, headY + 0.15, c.z, 0, yaw, 0, 0.42, 0.10, 0.41, 0.14, 0.48, 0.36, 1, 0);
+      drawMesh(boxMesh, c.x + fx*0.19, headY + 0.12, c.z + fz*0.19, 0, yaw, 0, 0.28, 0.03, 0.18, 0.95, 0.52, 0.14, 0, 0);
+    }
+
+    // 5. 左右雙臂自然擺動與手掌（右手實際握住道具，消除懸空）
+    const lSwing = Math.sin(time * 2.2 + c.x) * 0.12 + (speaking ? 0.18 : 0);
+    const rLift = (cue === 'wave' || cue === 'point' || cue === 'torch' || cue === 'book') ? -0.85 + Math.sin(time * 5.0) * 0.18 : -0.25 + Math.sin(time * 2.0 + c.x) * 0.08;
+
+    // 左肩、左臂、左手掌
+    const lx = c.x - rx*0.29, lz = c.z - rz*0.29;
+    drawMesh(sphMesh, lx, 0.94 + breath, lz, 0, yaw, 0, 0.14, 0.14, 0.14, c.robe[0], c.robe[1], c.robe[2], c.mat, 0);
+    drawMesh(cylMesh, lx + fx*Math.sin(lSwing)*0.12, 0.76 + breath, lz + fz*Math.sin(lSwing)*0.12, lSwing, yaw, 0.08, 0.11, 0.36, 0.11, c.robe[0], c.robe[1], c.robe[2], c.mat, 0);
+    drawMesh(sphMesh, lx + fx*Math.sin(lSwing)*0.22, 0.56 + breath, lz + fz*Math.sin(lSwing)*0.22, 0, yaw, 0, 0.11, 0.11, 0.11, 0.94, 0.78, 0.65, 5, 0);
+
+    // 右肩、右臂、右手掌（握持點）
+    const rShX = c.x + rx*0.29, rShZ = c.z + rz*0.29;
+    const handX = rShX + fx * (-Math.sin(rLift) * 0.28 + 0.06);
+    const handZ = rShZ + fz * (-Math.sin(rLift) * 0.28 + 0.06);
+    const handY = 0.94 + breath - Math.cos(rLift) * 0.32;
+    drawMesh(sphMesh, rShX, 0.94 + breath, rShZ, 0, yaw, 0, 0.14, 0.14, 0.14, c.robe[0], c.robe[1], c.robe[2], c.mat, 0);
+    drawMesh(cylMesh, (rShX + handX)*0.5, (0.94 + breath + handY)*0.5, (rShZ + handZ)*0.5, rLift, yaw, -0.06, 0.11, 0.36, 0.11, c.robe[0], c.robe[1], c.robe[2], c.mat, 0);
+    drawMesh(sphMesh, handX, handY, handZ, 0, yaw, 0, 0.11, 0.11, 0.11, 0.94, 0.78, 0.65, 5, 0);
+
+    // 6. 手持複合道具（緊貼 handX, handY, handZ 握持點）
     if (c.prop === 'hoe' || c.prop === 'spear') {
-      drawMesh(cylMesh, hx+fx*0.12, hy+0.05, hz+fz*0.12, 0.2, yaw, 0, 0.04, 1.15, 0.04, 0.55, 0.36, 0.18, 2, 0);
-      drawMesh(boxMesh, hx+fx*0.18, hy+0.58, hz+fz*0.18, 0, yaw, 0, 0.22, 0.06, 0.12, 0.55, 0.58, 0.62, 7, 0);
+      drawMesh(cylMesh, handX, handY + 0.04, handZ, 0.18, yaw, 0, 0.04, 1.15, 0.04, 0.55, 0.36, 0.18, 2, 0);
+      drawMesh(boxMesh, handX + fx*0.10, handY + 0.58, handZ + fz*0.10, 0, yaw, 0, 0.24, 0.07, 0.13, 0.55, 0.58, 0.62, 7, 0);
     } else if (c.prop === 'torch') {
-      drawMesh(cylMesh, hx+fx*0.14, hy+0.16, hz+fz*0.14, 0.2, yaw, 0, 0.05, 0.72, 0.05, 0.48, 0.30, 0.15, 2, 0);
-      drawMesh(sphMesh, hx+fx*0.18, hy+0.54, hz+fz*0.18, 0, 0, 0, 0.16, 0.22, 0.16, 1.0, 0.58, 0.18, 6, 0);
+      drawMesh(cylMesh, handX, handY + 0.18, handZ, 0.18, yaw, 0, 0.05, 0.68, 0.05, 0.48, 0.30, 0.15, 2, 0);
+      drawMesh(sphMesh, handX + fx*0.06, handY + 0.54, handZ + fz*0.06, 0, 0, 0, 0.16, 0.22, 0.16, 1.0, 0.58, 0.18, 6, 0);
     } else if (c.prop === 'book' || c.prop === 'knife') {
-      drawMesh(boxMesh, hx+fx*0.14, hy+0.08, hz+fz*0.14, 0.4, yaw, 0, 0.24, 0.30, 0.05, 0.82, 0.22, 0.18, 1, 0);
+      drawMesh(boxMesh, handX + fx*0.06, handY + 0.05, handZ + fz*0.06, 0.35, yaw, 0, 0.22, 0.28, 0.05, 0.84, 0.22, 0.18, 12, 0);
     } else if (c.prop === 'scanner') {
-      drawMesh(boxMesh, hx+fx*0.14, hy+0.05, hz+fz*0.14, 0.3, yaw, 0, 0.08, 0.14, 0.12, 0.20, 0.22, 0.26, 7, 0);
+      drawMesh(boxMesh, handX + fx*0.05, handY + 0.04, handZ + fz*0.05, 0.25, yaw, 0, 0.08, 0.14, 0.12, 0.20, 0.22, 0.26, 7, 0);
     }
   }
 
@@ -1975,7 +2078,7 @@
     gl.enable(gl.DEPTH_TEST); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(mainProg); gl.uniformMatrix4fv(uVP, false, matVP);
     gl.uniform3f(uCamPos, state.px, state.py, state.pz); gl.uniform1f(uTime, t);
-    gl.uniform1f(uSunPhase, state.sunPhase); gl.uniform3fv(uLampPosLoc, lampPositions);
+    gl.uniform1f(uSunPhase, state.sunPhase); gl.uniform1i(uLowPowerLoc, state.lowPower ? 1 : 0); gl.uniform3fv(uLampPosLoc, lampPositions);
 
     if (state.act === 1) drawAct1Scene(t);
     else if (state.act === 2) drawAct2Scene(t);
