@@ -347,7 +347,10 @@
 <div id="dialogue-bar">
   <div class="dlg-header">
     <span id="dlg-speaker" class="dlg-speaker"></span>
-    <button id="dlg-speak-btn" class="dlg-speak-btn">🔈 朗讀台詞</button>
+    <div style="display:flex;gap:6px;">
+      <button id="dlg-zoom-btn" class="dlg-speak-btn" style="display:none;border-color:#ffd479;color:#ffd479;">🔍 放大看看板</button>
+      <button id="dlg-speak-btn" class="dlg-speak-btn">🔈 朗讀台詞</button>
+    </div>
   </div>
   <div id="dlg-text" class="dlg-text"></div>
   <div class="dlg-footer">
@@ -368,12 +371,22 @@
   </div>
 </div>
 
-<!-- 課本圖說卡（物件點擊彈出） -->
+<!-- 課本圖說卡（物件點擊彈出，含高清放大圖） -->
 <div id="info-modal" class="modal-backdrop">
   <div class="modal-card">
     <div id="info-title" class="modal-title"></div>
+    <img id="info-img" style="display:none;width:100%;border-radius:10px;border:1px solid rgba(255,212,121,0.4);margin-bottom:12px;" alt="課本高清圖說">
     <div id="info-body" class="modal-body"></div>
     <button id="info-close-btn" class="btn-primary" style="width:100%;padding:10px;">記起來了 ✓</button>
+  </div>
+</div>
+
+<!-- 3D 看板高清放大檢視彈窗 -->
+<div id="zoom-modal" class="modal-backdrop" style="z-index:66;">
+  <div class="modal-card" style="width:min(760px,96vw);">
+    <div id="zoom-title" class="modal-title">🔍 課本看板高清放大檢視</div>
+    <img id="zoom-img" style="width:100%;border-radius:10px;border:1.5px solid rgba(255,212,121,0.5);margin-bottom:12px;" alt="高清課本圖">
+    <button id="zoom-close-btn" class="btn-primary" style="width:100%;padding:10px;">關閉放大檢視</button>
   </div>
 </div>
 
@@ -766,8 +779,10 @@
   if (!gl) { document.getElementById('webgl-error').style.display = 'flex'; return; }
 
   let skyProg, mainProg, uSkyInvVP, uSkyTime, uSkySunPhase;
-  let uVP, uModel, uCamPos, uBaseColor, uMatType, uTime, uSunPhase, uSway, uLowPowerLoc, uLampPosLoc;
+  let uVP, uModel, uCamPos, uBaseColor, uMatType, uTime, uSunPhase, uSway, uLowPowerLoc, uLampPosLoc, uBoardTexLoc;
   let boxMesh, cylMesh, coneMesh, sphMesh, quadMesh, boatMesh, skyVAO, skyVBO;
+  const boardTextures = {};
+  const boardDataURLs = {};
 
   function compileShader(type, src) {
     const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
@@ -853,6 +868,7 @@
   // 0:草地 1:織物/稻草 2:原木 3:紅磚 4:石材/沙/柏油 5:肌膚 6:自發光 7:金屬 8:海面 9:暗影 10:拼板舟 11:木刻畫曆 12:農民曆/陽曆牆
   uniform int uMatType;
   uniform float uTime; uniform float uSunPhase; uniform int uLowPower; uniform vec3 uLampPos[4];
+  uniform sampler2D uBoardTex;
   out vec4 fragColor;
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -1038,6 +1054,11 @@
       else if (vUV.y > 0.76 && vUV.y < 0.81) albedo = vec3(0.96, 0.96, 0.96);
       if (vUV.x > 0.54 && vUV.x < 0.70 && vUV.y > 0.50 && vUV.y < 0.62) albedo = vec3(0.98, 0.96, 0.88);
       rough = 0.70;
+    } else if (uMatType == 26) {
+      // 高解析離線 Canvas 課本圖表與招牌貼圖（保持高清晰度與閱讀亮度）
+      vec4 texC = texture(uBoardTex, vec2(vUV.x, 1.0 - vUV.y));
+      fragColor = vec4(aces(texC.rgb * mix(0.92, 1.08, clamp(sin(uSunPhase * 6.283185) + 0.5, 0.0, 1.0))), 1.0);
+      return;
     } else if (uMatType == 6) {
       fragColor = vec4(aces(albedo * (1.5 + sin(uTime * 3.2) * 0.25)), 1.0); return;
     }
@@ -1126,6 +1147,8 @@
     uSunPhase = gl.getUniformLocation(mainProg, 'uSunPhase'); uSway = gl.getUniformLocation(mainProg, 'uSway');
     uLowPowerLoc = gl.getUniformLocation(mainProg, 'uLowPower');
     uLampPosLoc = gl.getUniformLocation(mainProg, 'uLampPos');
+    uBoardTexLoc = gl.getUniformLocation(mainProg, 'uBoardTex');
+    buildAllBoardTextures();
 
     skyVAO = gl.createVertexArray(); gl.bindVertexArray(skyVAO);
     skyVBO = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, skyVBO);
@@ -1148,6 +1171,199 @@
   // =========================================================================
   // 6. 場景繪製：每幕豐富物件 + 導覽石板路徑 + 浮動光點
   // =========================================================================
+  function makeBoardTex(key, w, h, drawFn) {
+    const cv = document.createElement('canvas');
+    cv.width = w; cv.height = h;
+    const ctx = cv.getContext('2d');
+    drawFn(ctx, w, h);
+    const tex = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, tex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cv);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    boardTextures[key] = tex;
+    boardDataURLs[key] = cv.toDataURL('image/png');
+  }
+
+  function buildAllBoardTextures() {
+    const font = '"Microsoft JhengHei", "PingFang TC", "Noto Sans TC", sans-serif';
+    // 1. P.73 1~12月歲時時間軸
+    makeBoardTex('p73', 1024, 576, (c, w, h) => {
+      c.fillStyle = '#fdf8ec'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#1f4e79'; c.fillRect(0, 0, w, 92);
+      c.fillStyle = '#fff'; c.font = 'bold 42px ' + font; c.textAlign = 'center';
+      c.fillText('課本 P.73｜1～12 月傳統生活作息對照', w/2, 62);
+      // 月份條
+      for (let m = 1; m <= 12; m++) {
+        const x = 36 + (m - 1) * 79;
+        c.fillStyle = '#e6eef7'; c.fillRect(x, 112, 73, 52);
+        c.strokeStyle = '#6c8ebf'; c.lineWidth = 2; c.strokeRect(x, 112, 73, 52);
+        c.fillStyle = '#1d3557'; c.font = 'bold 28px ' + font; c.fillText(m + '月', x + 36, 148);
+      }
+      // 漢人種稻
+      c.fillStyle = '#edf7e6'; c.fillRect(36, 184, w - 72, 160);
+      c.strokeStyle = '#5a9e3e'; c.lineWidth = 4; c.strokeRect(36, 184, w - 72, 160);
+      c.fillStyle = '#2d6a1f'; c.textAlign = 'left'; c.font = 'bold 34px ' + font;
+      c.fillText('🌾 漢人（種稻：臺灣一年通常兩穫）', 58, 232);
+      c.fillStyle = '#222'; c.font = 'bold 28px ' + font;
+      c.fillText('• 第一期（3–6月）＆ 第二期（7–11月）', 58, 278);
+      c.fillText('• 流程：5 插秧 ➔ 6 除草施肥 ➔ 7 收割打穀晒穀（現多機械化）', 58, 322);
+      // 達悟族飛魚
+      c.fillStyle = '#e8f4fb'; c.fillRect(36, 366, w - 72, 174);
+      c.strokeStyle = '#2b7cb3'; c.lineWidth = 4; c.strokeRect(36, 366, w - 72, 174);
+      c.fillStyle = '#124e78'; c.font = 'bold 34px ' + font;
+      c.fillText('🐟 雅美族／達悟族（捕撈與食用飛魚）', 58, 414);
+      c.fillStyle = '#222'; c.font = 'bold 27px ' + font;
+      c.fillText('• 2月 招魚祭（祈求豐碩）➔ 6月 收藏祭（晒乾儲存）', 58, 462);
+      c.fillText('• 9月 終食祭（送人或餵動物，不浪費、避免過度捕撈）', 58, 510);
+    });
+
+    // 2. P.75 布農族木刻畫曆（真實刻畫象形符號）
+    makeBoardTex('bunun', 1024, 576, (c, w, h) => {
+      c.fillStyle = '#5c381c'; c.fillRect(0, 0, w, h);
+      for (let y = 0; y < h; y += 16) { c.fillStyle = 'rgba(0,0,0,0.08)'; c.fillRect(0, y, w, 4); }
+      c.strokeStyle = '#f3e5c3'; c.lineWidth = 8; c.strokeRect(20, 20, w - 40, h - 40);
+      c.fillStyle = '#fff3d4'; c.font = 'bold 42px ' + font; c.textAlign = 'center';
+      c.fillText('布農族・木刻畫曆（課本 P.75）', w/2, 82);
+      // 畫出 7 格日曆與象形刻畫符號（月相、小米束、狩獵弓箭、祭典人像、農耕）
+      const labels = ['月相圓缺', '開墾農耕', '播種小米', '除草守護', '小米收穫', '冬季狩獵', '歲時祭典'];
+      for (let i = 0; i < 7; i++) {
+        const x = 44 + i * 136, y = 122;
+        c.strokeStyle = '#f3e5c3'; c.lineWidth = 4; c.strokeRect(x, y, 124, 290);
+        c.fillStyle = '#ffe7a3'; c.font = 'bold 23px ' + font; c.fillText(labels[i], x + 62, y + 36);
+        // 繪製白色象形刻紋
+        c.strokeStyle = '#fff'; c.fillStyle = '#fff'; c.lineWidth = 5;
+        const cx = x + 62, cy = y + 140;
+        if (i === 0) { c.beginPath(); c.arc(cx, cy, 34, 0, Math.PI*2); c.stroke(); c.beginPath(); c.arc(cx+10, cy, 26, 0, Math.PI*2); c.fillStyle='#5c381c'; c.fill(); }
+        else if (i === 1 || i === 3) { c.beginPath(); c.moveTo(cx-26, cy+34); c.lineTo(cx+26, cy-34); c.moveTo(cx+4, cy-34); c.lineTo(cx+32, cy-16); c.stroke(); }
+        else if (i === 2 || i === 4) { for (let k=-1;k<=1;k++) { c.beginPath(); c.moveTo(cx+k*18, cy+36); c.lineTo(cx+k*18, cy-26); c.stroke(); c.beginPath(); c.arc(cx+k*18, cy-32, 9, 0, Math.PI*2); c.fill(); } }
+        else if (i === 5) { c.beginPath(); c.arc(cx-8, cy, 34, -1.1, 1.1); c.stroke(); c.beginPath(); c.moveTo(cx-24, cy); c.lineTo(cx+36, cy); c.stroke(); }
+        else { c.beginPath(); c.arc(cx, cy-28, 14, 0, Math.PI*2); c.fill(); c.beginPath(); c.moveTo(cx, cy-14); c.lineTo(cx, cy+26); c.moveTo(cx-28, cy-6); c.lineTo(cx+28, cy-6); c.moveTo(cx, cy+26); c.lineTo(cx-20, cy+52); c.moveTo(cx, cy+26); c.lineTo(cx+20, cy+52); c.stroke(); }
+        // 底部日期刻格（表示一天）
+        for (let d = 0; d < 4; d++) c.strokeRect(x + 12 + d * 26, y + 236, 20, 34);
+      }
+      c.fillStyle = '#ffe599'; c.font = 'bold 28px ' + font;
+      c.fillText('「□」表示一天｜刻畫農耕、狩獵、祭典與小米數量，提醒生活規律', w/2, 488);
+    });
+
+    // 3. P.76 漢人農民曆 6 大欄位大字精華版
+    makeBoardTex('almanac', 1024, 1024, (c, w, h) => {
+      c.fillStyle = '#fdf4dc'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#b71c1c'; c.lineWidth = 18; c.strokeRect(16, 16, w - 32, h - 32);
+      // 頂部紅欄：❶國曆月分
+      c.fillStyle = '#c62828'; c.fillRect(28, 28, w - 56, 130);
+      c.fillStyle = '#ffeb3b'; c.font = 'bold 48px ' + font; c.textAlign = 'center';
+      c.fillText('❶ 國曆十二月大（31日）｜課本 P.76 農民曆', w/2, 110);
+      // ❷國曆日期星期 ＋ ❸農曆月日
+      c.fillStyle = '#fff9eb'; c.fillRect(36, 174, 460, 270); c.strokeStyle = '#c62828'; c.lineWidth = 5; c.strokeRect(36, 174, 460, 270);
+      c.fillStyle = '#b71c1c'; c.font = 'bold 34px ' + font; c.fillText('❷ 國曆日期・星期', 266, 224);
+      c.fillStyle = '#111'; c.font = 'bold 110px ' + font; c.fillText('一日', 266, 345);
+      c.font = 'bold 44px ' + font; c.fillText('星期四', 266, 412);
+
+      c.fillStyle = '#fff9eb'; c.fillRect(520, 174, 468, 270); c.strokeRect(520, 174, 468, 270);
+      c.fillStyle = '#b71c1c'; c.font = 'bold 34px ' + font; c.fillText('❸ 農曆月分・日期', 754, 224);
+      c.fillStyle = '#c62828'; c.font = 'bold 76px ' + font; c.fillText('十一月', 754, 326);
+      c.font = 'bold 64px ' + font; c.fillText('初 七', 754, 410);
+
+      // ❹種植 ＋ ❺漁撈
+      c.textAlign = 'left';
+      c.fillStyle = '#eef7e6'; c.fillRect(36, 466, 952, 155); c.strokeStyle = '#2e7d32'; c.strokeRect(36, 466, 952, 155);
+      c.fillStyle = '#1b5e20'; c.font = 'bold 36px ' + font; c.fillText('❹ 種植（適合栽種作物）', 58, 514);
+      c.fillStyle = '#222'; c.font = 'bold 30px ' + font;
+      c.fillText('北：冬瓜、南瓜、卷心白菜｜中：韭菜、蘿蔔｜南：西瓜、苦瓜', 58, 578);
+
+      c.fillStyle = '#e6f3fb'; c.fillRect(36, 642, 952, 130); c.strokeStyle = '#1565c0'; c.strokeRect(36, 642, 952, 130);
+      c.fillStyle = '#0d47a1'; c.font = 'bold 36px ' + font; c.fillText('❺ 漁撈（可捕撈魚類）', 58, 690);
+      c.fillStyle = '#222'; c.font = 'bold 30px ' + font;
+      c.fillText('淡水：旗魚 ｜ 基隆、澎湖：梳齒魚', 58, 744);
+
+      // ❻宜忌
+      c.fillStyle = '#fff0e6'; c.fillRect(36, 794, 952, 190); c.strokeStyle = '#c62828'; c.strokeRect(36, 794, 952, 190);
+      c.fillStyle = '#b71c1c'; c.font = 'bold 36px ' + font; c.fillText('❻ 每日宜忌（適宜或不適宜的活動）', 58, 842);
+      c.fillStyle = '#1b5e20'; c.font = 'bold 34px ' + font; c.fillText('宜：嫁娶、祭祀、祈福、會親友、入宅、交車', 58, 902);
+      c.fillStyle = '#c62828'; c.fillText('忌：作灶、安葬', 58, 956);
+    });
+
+    // 4. P.77 紅喜幛 & 5月20日愛心日曆
+    makeBoardTex('wedding', 512, 640, (c, w, h) => {
+      c.fillStyle = '#b71c1c'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#ffd54f'; c.lineWidth = 14; c.strokeRect(18, 18, w-36, h-36);
+      c.fillStyle = '#ffd54f'; c.textAlign = 'center'; c.font = 'bold 180px ' + font; c.fillText('囍', w/2, 280);
+      c.font = 'bold 46px ' + font; c.fillText('看農民曆挑吉日', w/2, 420);
+      c.fillStyle = '#fff3c4'; c.font = 'bold 34px ' + font; c.fillText('結婚・搬家求安心', w/2, 500);
+      c.fillText('（課本 P.77）', w/2, 565);
+    });
+    makeBoardTex('love520', 512, 640, (c, w, h) => {
+      c.fillStyle = '#fff5f8'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#e91e63'; c.fillRect(0, 0, w, 130);
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = 'bold 52px ' + font; c.fillText('現代選擇 P.77', w/2, 85);
+      c.fillStyle = '#d81b60'; c.font = 'bold 92px ' + font; c.fillText('5月20日', w/2, 285);
+      c.fillStyle = '#333'; c.font = 'bold 44px ' + font; c.fillText('❤️「我愛你」結婚', w/2, 390);
+      c.fillStyle = '#1565c0'; c.font = 'bold 40px ' + font; c.fillText('📦 週末有空搬家', w/2, 490);
+      c.fillStyle = '#666'; c.font = 'bold 30px ' + font; c.fillText('不一定要看農民曆', w/2, 565);
+    });
+
+    // 5. P.78–79 巨型陽曆 12 月月曆牆（大字重點精華版）
+    makeBoardTex('solar12', 1024, 680, (c, w, h) => {
+      c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
+      c.fillStyle = '#1976d2'; c.fillRect(0, 0, w, 96);
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = 'bold 44px ' + font;
+      c.fillText('12 月・陽曆（國曆）週休二日行事曆（課本 P.78–79）', w/2, 64);
+      const days = ['日', '一', '二', '三', '四', '五', '六'];
+      const cw = 136, ch = 96, ox = 36, oy = 110;
+      for (let i = 0; i < 7; i++) {
+        c.fillStyle = (i === 0 || i === 6) ? '#ffebee' : '#e3f2fd';
+        c.fillRect(ox + i*cw, oy, cw - 4, 48);
+        c.fillStyle = (i === 0 || i === 6) ? '#c62828' : '#0d47a1';
+        c.font = 'bold 30px ' + font; c.fillText('星期' + days[i], ox + i*cw + cw/2 - 2, oy + 35);
+      }
+      const events = {
+        3: '帶直笛', 6: '全家爬山', 7: '超市採買', 10: '媽媽值夜班',
+        13: '直排輪課', 14: '逛夜市', 21: '冬至吃湯圓', 25: '耶誕節', 27: '看棒球', 31: '跨年煙火'
+      };
+      for (let d = 1; d <= 31; d++) {
+        const idx = d, col = idx % 7, row = Math.floor(idx / 7);
+        const x = ox + col * cw, y = oy + 54 + row * ch;
+        c.fillStyle = (col === 0 || col === 6) ? '#fff5f5' : '#fafafa';
+        c.fillRect(x, y, cw - 4, ch - 4);
+        c.strokeStyle = '#cfd8dc'; c.lineWidth = 2; c.strokeRect(x, y, cw - 4, ch - 4);
+        c.fillStyle = (col === 0 || col === 6) ? '#c62828' : '#263238';
+        c.textAlign = 'left'; c.font = 'bold 30px ' + font; c.fillText(String(d), x + 10, y + 34);
+        if (events[d]) {
+          c.fillStyle = '#1565c0'; c.font = 'bold 21px ' + font; c.fillText(events[d], x + 8, y + 74);
+        }
+      }
+    });
+
+    // 6. 現代 24H 超商招牌 & 夜市招牌
+    makeBoardTex('store', 512, 128, (c, w, h) => {
+      c.fillStyle = '#f57c00'; c.fillRect(0, 0, w, 84);
+      c.fillStyle = '#2e7d32'; c.fillRect(0, 84, w, 44);
+      c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = 'bold 54px ' + font;
+      c.fillText('24H 便利商店 OPEN', w/2, 62);
+    });
+    makeBoardTex('nightmarket', 512, 160, (c, w, h) => {
+      c.fillStyle = '#c62828'; c.fillRect(0, 0, w, h);
+      c.strokeStyle = '#ffeb3b'; c.lineWidth = 10; c.strokeRect(10, 10, w-20, h-20);
+      c.fillStyle = '#ffeb3b'; c.textAlign = 'center'; c.font = 'bold 66px ' + font;
+      c.fillText('🌙 台灣夜市小吃', w/2, 104);
+    });
+  }
+
+  function drawTexturedBoard(texKey, tx, ty, tz, ry, sx, sy, frameMat) {
+    // 立體展架背板與邊框
+    drawMesh(boxMesh, tx, ty, tz, 0, ry, 0, sx + 0.24, sy + 0.24, 0.18, 0.36, 0.24, 0.14, frameMat || 2, 0);
+    // 前方高解析 Canvas 貼圖面
+    const fx = Math.sin(ry), fz = Math.cos(ry);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, boardTextures[texKey]);
+    gl.uniform1i(uBoardTexLoc, 0);
+    drawMesh(boxMesh, tx + fx * 0.10, ty, tz + fz * 0.10, 0, ry, 0, sx, sy, 0.04, 1, 1, 1, 26, 0);
+  }
+
   function drawMesh(mesh, tx, ty, tz, rx, ry, rz, sx, sy, sz, r, g, b, matType, sway) {
     composeTRS(matModel, tx, ty, tz, rx, ry, rz, sx, sy, sz);
     gl.uniformMatrix4fv(uModel, false, matModel);
@@ -1356,9 +1572,10 @@
     drawMesh(boxMesh, 7.2, 0.35, 1.8, 0, 0.4, 0, 0.5, 0.1, 0.2, 0.76, 0.80, 0.85, 7, 0);
     drawMesh(sphMesh, 8.6, 0.35, 0.0, 0, 0, 0, 0.42, 0.56, 0.42, 1.0, 0.54, 0.16, 6, 0);
 
-    // 4. P.73 月份時間軸木牌 (0.0, -3.5)
-    drawMesh(cylMesh, 0.0, 0.75, -3.5, 0, 0, 0, 0.20, 1.5, 0.20, 0.45, 0.28, 0.14, 2, 0);
-    drawMesh(boxMesh, 0.0, 1.80, -3.5, 0, 0, 0, 2.8, 1.5, 0.16, 0.22, 0.46, 0.62, 12, 0);
+    // 4. P.73 月份時間軸木牌 (0.0, -3.5) — 高解析 Canvas 貼圖＋立體木框展架
+    drawMesh(cylMesh, -1.0, 0.75, -3.5, 0, 0, 0, 0.16, 1.5, 0.16, 0.45, 0.28, 0.14, 2, 0);
+    drawMesh(cylMesh,  1.0, 0.75, -3.5, 0, 0, 0, 0.16, 1.5, 0.16, 0.45, 0.28, 0.14, 2, 0);
+    drawTexturedBoard('p73', 0.0, 1.95, -3.5, 0, 3.0, 1.7, 2);
 
     // 實體舞台圍界：西/北/南竹籬笆＋茂密樹林
     for (let i = 0; i < 12; i++) {
@@ -1381,19 +1598,19 @@
     drawMesh(sphMesh, -6.5, 0.35, -3.2, 0, 0, 0, 0.45, 0.58, 0.45, 1.0, 0.54, 0.16, 6, 0);
     drawMesh(cylMesh, -6.8, 0.9, -5.2, 0, 0, 0, 0.08, 1.8, 0.08, 0.48, 0.30, 0.15, 2, 0);
 
-    // 2. 布農族木刻畫曆展台（放大教具：4.4m × 2.3m）
-    drawMesh(cylMesh, -2.8, 0.55, -7.8, 0, 0, 0, 0.28, 1.1, 0.28, 0.45, 0.28, 0.14, 2, 0);
-    drawMesh(boxMesh, -2.8, 1.95, -7.8, 0, 0, 0, 4.4, 2.3, 0.22, 0.48, 0.28, 0.14, 11, 0);
-    drawMesh(coneMesh, -0.4, 0.75, -7.0, 0, 0, 0, 1.3, 1.5, 1.3, 0.92, 0.78, 0.24, 1, 0);
+    // 2. 布農族木刻畫曆展台（高解析 Canvas 刻畫象形符號＋木框）
+    drawMesh(cylMesh, -4.4, 0.55, -7.8, 0, 0, 0, 0.20, 1.1, 0.20, 0.45, 0.28, 0.14, 2, 0);
+    drawMesh(cylMesh, -1.2, 0.55, -7.8, 0, 0, 0, 0.20, 1.1, 0.20, 0.45, 0.28, 0.14, 2, 0);
+    drawTexturedBoard('bunun', -2.8, 2.05, -7.8, 0, 4.4, 2.45, 2);
+    drawMesh(coneMesh, -0.2, 0.75, -7.0, 0, 0, 0, 1.3, 1.5, 1.3, 0.92, 0.78, 0.24, 1, 0);
 
-    // 3. 漢人農民曆 6 大欄位立牌（放大教具：3.8m × 3.8m）
-    drawMesh(boxMesh, 3.5, 2.1, -8.2, 0, 0, 0, 3.8, 3.8, 0.24, 0.88, 0.22, 0.18, 12, 0);
-    drawMesh(boxMesh, 3.5, 4.1, -8.2, 0, 0, 0, 4.0, 0.38, 0.30, 0.92, 0.76, 0.28, 7, 0);
+    // 3. 漢人農民曆 6 大欄位立牌（高解析 Canvas 6 大欄位＋金邊立體展架）
+    drawTexturedBoard('almanac', 3.5, 2.15, -8.2, 0, 3.8, 3.8, 7);
 
     // 4. 結婚／搬家選擇對比區 (8.8, -1.5)
-    drawMesh(boxMesh, 7.6, 1.2, -2.5, 0, -0.3, 0, 1.8, 2.2, 0.16, 0.88, 0.16, 0.14, 1, 0);
-    drawMesh(boxMesh, 7.6, 0.5, -1.2, 0, -0.3, 0, 1.2, 0.8, 0.8, 0.46, 0.26, 0.12, 2, 0);
-    drawMesh(boxMesh, 10.2, 1.2, -2.0, 0, -0.3, 0, 1.6, 2.0, 0.16, 0.96, 0.62, 0.72, 12, 0);
+    drawTexturedBoard('wedding', 7.6, 1.35, -2.5, -0.3, 1.8, 2.25, 7);
+    drawMesh(boxMesh, 7.6, 0.4, -1.2, 0, -0.3, 0, 1.2, 0.75, 0.8, 0.46, 0.26, 0.12, 2, 0);
+    drawTexturedBoard('love520', 10.2, 1.35, -2.0, -0.3, 1.7, 2.15, 2);
     drawMesh(boxMesh, 10.2, 0.45, -0.5, 0, -0.2, 0, 0.9, 0.9, 0.9, 0.76, 0.62, 0.42, 1, 0);
 
     // 實體舞台圍界：石板矮牆與環繞林木
@@ -1416,29 +1633,28 @@
     drawMesh(quadMesh, 0, 0, 0, 0, 0, 0, 180, 1, 180, 0.24, 0.26, 0.30, 4, 0);
     for (let z = -2; z <= 3; z += 1.2) drawMesh(quadMesh, -3.5, 0.02, z, 0, 0, 0, 2.2, 1, 0.5, 0.92, 0.92, 0.92, 0, 0);
 
-    // 1. 巨型陽曆 12 月月曆牆（放大教具：6.8m × 4.6m）
-    drawMesh(boxMesh, -7.5, 2.5, -9.2, 0, 0, 0, 6.8, 4.6, 0.28, 0.94, 0.94, 0.96, 12, 0);
-    drawMesh(boxMesh, -7.5, 5.0, -9.2, 0, 0, 0, 7.0, 0.60, 0.32, 0.22, 0.52, 0.88, 0, 0);
+    // 1. 巨型陽曆 12 月月曆牆（高解析 Canvas 1–31 日＋活動標記＋金屬邊框）
+    drawTexturedBoard('solar12', -7.5, 2.6, -9.2, 0, 6.8, 4.5, 7);
 
-    // 2. 24 小時便利商店 (1.5, -9.8)
+    // 2. 24 小時便利商店 (1.5, -9.8)＋清晰繁中 Canvas 招牌
     drawMesh(boxMesh, 1.5, 2.1, -9.8, 0, 0, 0, 7.6, 4.2, 4.6, 0.86, 0.88, 0.90, 4, 0);
-    drawMesh(boxMesh, 1.5, 3.85, -7.45, 0, 0, 0, 7.6, 0.60, 0.20, 0.95, 0.48, 0.14, 6, 0);
-    drawMesh(boxMesh, 1.5, 3.35, -7.45, 0, 0, 0, 7.6, 0.28, 0.20, 0.15, 0.65, 0.38, 6, 0);
+    drawTexturedBoard('store', 1.5, 3.68, -7.45, 0, 7.2, 1.05, 7);
     drawMesh(boxMesh, 1.5, 1.55, -7.48, 0, 0, 0, 6.0, 2.4, 0.10, 0.82, 0.95, 1.0, 6, 0);
     for (let m = -2; m <= 2; m += 2) drawMesh(boxMesh, 1.5 + m*1.0, 1.55, -7.42, 0, 0, 0, 0.10, 2.4, 0.06, 0.20, 0.24, 0.28, 7, 0);
 
-    // 3. 公園・超市・夜市 (8.8, -1.5) + 行駛公車
+    // 3. 公園・超市・夜市 (8.8, -1.5) + 夜市繁中招牌 + 行駛公車
     drawMesh(quadMesh, 9.0, 0.02, -1.0, 0, 0, 0, 7.5, 1, 7.5, 0.26, 0.52, 0.28, 0, 0);
-    drawMesh(boxMesh, 8.2, 1.3, -2.5, 0, -0.3, 0, 2.6, 2.4, 1.6, 0.92, 0.32, 0.22, 1, 0);
-    drawMesh(sphMesh, 8.2, 2.1, -1.6, 0, 0, 0, 0.35, 0.35, 0.35, 1.0, 0.78, 0.24, 6, 0);
+    drawMesh(boxMesh, 8.2, 1.2, -2.5, 0, -0.3, 0, 2.6, 2.2, 1.6, 0.92, 0.32, 0.22, 1, 0);
+    drawTexturedBoard('nightmarket', 8.0, 2.6, -1.9, -0.3, 2.5, 0.78, 7);
+    drawMesh(sphMesh, 8.2, 2.0, -1.6, 0, 0, 0, 0.32, 0.32, 0.32, 1.0, 0.78, 0.24, 6, 0);
     drawMesh(boxMesh, 10.2, 0.6, 0.2, 0, -0.3, 0, 1.2, 0.9, 1.6, 0.25, 0.62, 0.88, 7, 0);
     const busX = ((time * 4.5 + 15) % 30) - 15;
     drawMesh(boxMesh, busX, 1.15, -13.2, 0, 1.5708, 0, 2.1, 2.1, 5.2, 0.22, 0.56, 0.88, 7, 0);
 
-    // 4. 彈性作息互動台 (0.0, 1.5)
+    // 4. 彈性作息互動台 (0.0, 1.5)：擺放陽曆與農民曆清晰封面
     drawMesh(cylMesh, 0.0, 0.55, 1.5, 0, 0, 0, 1.8, 1.1, 1.8, 0.55, 0.36, 0.18, 2, 0);
-    drawMesh(boxMesh, -0.45, 1.3, 1.5, 0.3, 0, 0, 0.65, 0.8, 0.08, 0.24, 0.56, 0.90, 12, 0);
-    drawMesh(boxMesh, 0.45, 1.3, 1.5, 0.3, 0, 0, 0.65, 0.8, 0.08, 0.88, 0.22, 0.18, 12, 0);
+    drawTexturedBoard('solar12', -0.52, 1.38, 1.5, 0, 0.85, 0.62, 7);
+    drawTexturedBoard('almanac',  0.52, 1.42, 1.5, 0, 0.72, 0.72, 7);
 
     // 實體舞台圍界：城市高樓大廈（外牆磁磚＋樓層發光窗格）
     for (let i = 0; i < 10; i++) {
@@ -1635,6 +1851,10 @@
       showCurrentDialogue();
     } else if (t.type === 'info') {
       document.getElementById('info-title').textContent = t.title;
+      const imgEl = document.getElementById('info-img');
+      const imgKey = t.id === 'wedding_move' ? 'love520' : (t.id === 'rice_zone' ? 'p73' : null);
+      if (imgKey && boardDataURLs[imgKey]) { imgEl.src = boardDataURLs[imgKey]; imgEl.style.display = 'block'; }
+      else imgEl.style.display = 'none';
       document.getElementById('info-body').innerHTML = t.body;
       document.getElementById('info-modal').classList.add('show');
       markVisited(t.id);
@@ -1663,9 +1883,21 @@
     const el = document.getElementById('dlg-text');
     el.innerHTML = line.text.replace(/\[\[(.+?)\]\]/g, (_, w) => `<span class="vocab-link" data-word="${w}">${w}</span>`);
     el.querySelectorAll('.vocab-link').forEach((sp) => sp.addEventListener('click', () => showVocabCard(sp.dataset.word)));
+    const zMap = { bunun: ['bunun', '布農族木刻畫曆（P.75）'], chief: ['almanac', '漢人農民曆 6 大欄位（P.76）'], student: ['solar12', '現代 12 月陽曆月曆牆（P.78–79）'] };
+    const zBtn = document.getElementById('dlg-zoom-btn');
+    if (zMap[state.dialogueStation]) {
+      zBtn.style.display = 'inline-block';
+      zBtn.onclick = () => {
+        const [k, ttl] = zMap[state.dialogueStation];
+        document.getElementById('zoom-title').textContent = '🔍 ' + ttl;
+        document.getElementById('zoom-img').src = boardDataURLs[k];
+        document.getElementById('zoom-modal').classList.add('show');
+      };
+    } else zBtn.style.display = 'none';
     document.getElementById('dlg-next-btn').textContent = state.dialogueIdx === state.dialogueQueue.length - 1 ? '完成對話 ✓' : '下一句 ▶';
     document.getElementById('dialogue-bar').classList.add('show');
   }
+  document.getElementById('zoom-close-btn').addEventListener('click', () => document.getElementById('zoom-modal').classList.remove('show'));
 
   function showVocabCard(w) {
     const c = VOCAB_CARDS[w]; if (!c) return; AudioEngine.playClick();
