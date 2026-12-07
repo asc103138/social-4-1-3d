@@ -216,6 +216,85 @@
     position: fixed; inset: 0; z-index: 99; background: #0a101d; display: none;
     align-items: center; justify-content: center; padding: 24px; text-align: center; font-size: 18px;
   }
+
+  /* 全螢幕心智圖製作工作區（通關解鎖） */
+  #mindmap-overlay {
+    position: fixed; inset: 0; z-index: 58; background: #0c1424;
+    display: none; flex-direction: column;
+  }
+  #mindmap-overlay.show { display: flex; }
+  .mm-topbar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 10px 14px; background: #131f36;
+    border-bottom: 1.5px solid rgba(255, 212, 121, 0.35);
+  }
+  .mm-title { font-size: 16px; font-weight: 800; color: #ffd479; }
+  .mm-actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .mm-btn {
+    cursor: pointer; border: 1px solid rgba(255, 212, 121, 0.45); background: #1b2b4a;
+    color: #f6efe2; padding: 6px 11px; border-radius: 999px; font-size: 12.5px; font-weight: 700;
+  }
+  .mm-btn:disabled { opacity: 0.42; cursor: not-allowed; }
+  .mm-btn.primary { background: linear-gradient(135deg, #ffe08a, #e59437); color: #1f1408; border: none; }
+  #mm-alert {
+    padding: 8px 14px; font-size: 13.5px; font-weight: 700; text-align: center;
+    background: rgba(255, 92, 92, 0.16); color: #ffb3b3; border-bottom: 1px solid rgba(255, 92, 92, 0.4);
+    display: none;
+  }
+  #mm-alert.ok { background: rgba(96, 211, 148, 0.16); color: #aef6cf; border-color: rgba(96, 211, 148, 0.4); }
+  #mm-viewport {
+    position: relative; flex: 1; overflow: hidden; cursor: grab;
+    background: radial-gradient(circle at 50% 50%, #15233d 0%, #0b1220 100%);
+  }
+  #mm-viewport:active { cursor: grabbing; }
+  #mm-stage {
+    position: absolute; top: 0; left: 0; width: 1280px; height: 820px;
+    transform-origin: 0 0;
+  }
+  #mm-svg { position: absolute; inset: 0; width: 1280px; height: 820px; pointer-events: none; }
+  .mm-center {
+    position: absolute; left: 535px; top: 355px; width: 210px; padding: 14px 12px;
+    border-radius: 18px; text-align: center; font-size: 18px; font-weight: 800;
+    background: linear-gradient(135deg, #ffd479, #e59437); color: #1f1408;
+    box-shadow: 0 8px 28px rgba(229, 148, 55, 0.45);
+  }
+  .mm-branch {
+    position: absolute; width: 176px; padding: 9px 10px; border-radius: 12px;
+    text-align: center; font-size: 14px; font-weight: 800; color: #fff;
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  }
+  .mm-node {
+    position: absolute; width: 226px; padding: 8px 10px; border-radius: 12px;
+    background: rgba(18, 29, 50, 0.94); border: 1.5px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
+  }
+  .mm-node.correct { border-color: #60d394; background: rgba(24, 58, 44, 0.92); }
+  .mm-node.wrong { border-color: #ff6b6b; background: rgba(74, 24, 30, 0.94); animation: mmShake 0.3s; }
+  @keyframes mmShake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+  .mm-node-meta { display: flex; justify-content: space-between; align-items: center; font-size: 11.5px; color: #9fc5f8; margin-bottom: 4px; }
+  .mm-page-tag { background: rgba(126, 232, 250, 0.16); color: #7ee8fa; padding: 1px 6px; border-radius: 6px; font-weight: 700; }
+  .mm-node-q { font-size: 12.5px; color: #edf2fa; margin-bottom: 6px; line-height: 1.4; }
+  .mm-input-row { display: flex; gap: 5px; }
+  .mm-input {
+    flex: 1; min-width: 0; padding: 5px 8px; border-radius: 8px;
+    border: 1px solid rgba(255, 255, 255, 0.3); background: #0c1424; color: #fff;
+    font-size: 13.5px; user-select: text; -webkit-user-select: text; touch-action: auto;
+  }
+  .mm-check-btn {
+    cursor: pointer; border: none; border-radius: 8px; padding: 5px 9px;
+    background: #ffd479; color: #1f1408; font-size: 12px; font-weight: 800;
+  }
+  .mm-bottombar {
+    display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    gap: 8px; padding: 10px 14px; background: #131f36;
+    border-top: 1.5px solid rgba(255, 212, 121, 0.35);
+  }
+  .mm-upload-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .mm-id-input {
+    width: 170px; padding: 6px 10px; border-radius: 999px;
+    border: 1px solid rgba(255, 212, 121, 0.5); background: #0b1220; color: #fff;
+    font-size: 13px; user-select: text; -webkit-user-select: text; touch-action: auto;
+  }
 </style>
 </head>
 <body>
@@ -250,6 +329,7 @@
     <div id="hud-nav" class="hud-nav-row"></div>
   </div>
   <div class="hud-right">
+    <button id="mm-hud-btn" class="hud-btn" style="display:none;">🧠 心智圖</button>
     <button id="timeline-btn" class="hud-btn">📅 P.73 月份對照軸</button>
     <button id="time-btn" class="hud-btn">☀️ 切換時辰</button>
     <button id="mute-btn" class="hud-btn">🔊 音效開</button>
@@ -351,7 +431,53 @@
       ✅ <strong>傳統生活作息的依據（P.74–77）</strong>：魯凱族冬季打獵「口耳相傳」、布農族「木刻畫曆」、漢人「農民曆」6 大欄位，以及結婚／搬家看農民曆或選週末／5 月 20 日的對比。<br>
       ✅ <strong>現代的生活作息（P.78–79）</strong>：配合陽曆與週休二日區分工作日與休息日，依個人與職業需求彈性安排（如夜班、超市、直排輪、爬山、跨年）。
     </div>
-    <button id="summary-close-btn" class="btn-primary" style="width:100%;">繼續在 3D 世界自由探索</button>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button id="open-mindmap-btn" class="btn-primary" style="flex:1;min-width:200px;">🧠 解鎖任務：利用課本完成心智圖</button>
+      <button id="summary-close-btn" class="hud-btn" style="padding:12px 18px;">繼續自由探索</button>
+    </div>
+  </div>
+</div>
+
+<!-- 全螢幕心智圖工作區（通關解鎖） -->
+<div id="mindmap-overlay">
+  <div class="mm-topbar">
+    <div id="mm-progress" class="mm-title">🧠 社會 4-1 課本心智圖製作（0/12）</div>
+    <div class="mm-actions">
+      <button id="mm-zoom-out" class="mm-btn">➖ 縮小</button>
+      <button id="mm-zoom-in" class="mm-btn">➕ 放大</button>
+      <button id="mm-center" class="mm-btn">🎯 一鍵置中全覽</button>
+      <button id="mm-reset" class="mm-btn">🗑️ 清空重寫</button>
+      <button id="mm-ref-btn" class="mm-btn" disabled>📖 參考心智圖對照（全對解鎖）</button>
+      <button id="mm-close-btn" class="mm-btn">返回 3D 場景</button>
+    </div>
+  </div>
+  <div id="mm-alert"></div>
+  <div id="mm-viewport">
+    <div id="mm-stage">
+      <svg id="mm-svg" viewBox="0 0 1280 820"></svg>
+      <div class="mm-center">4-1 生活的作息<br><span style="font-size:12px;font-weight:700;">（翻課本 P.72–79 填空）</span></div>
+      <div class="mm-branch" style="left:285px;top:140px;background:#c86d28;">一、傳統的生活作息<br><span style="font-size:11px;">課本 P.72–73</span></div>
+      <div class="mm-branch" style="left:820px;top:140px;background:#2f6f9f;">二、傳統作息的依據<br><span style="font-size:11px;">課本 P.74–77</span></div>
+      <div class="mm-branch" style="left:552px;top:560px;background:#2b8a64;">三、現代的生活作息<br><span style="font-size:11px;">課本 P.78–79</span></div>
+      <div id="mm-nodes-layer"></div>
+    </div>
+  </div>
+  <div class="mm-bottombar">
+    <div style="font-size:12.5px;color:#b8cbe6;">規則：僅能填寫<strong>課本精準詞彙</strong>，有誤差將觸發警示並打回重寫（允許台/臺、晒/曬）。</div>
+    <div class="mm-upload-group">
+      <button id="mm-gas-cfg-btn" class="mm-btn" title="設定 GAS 部署網址">⚙️ GAS 網址</button>
+      <input id="mm-student-id" class="mm-id-input" type="text" placeholder="輸入學號或座號 (如 40305)">
+      <button id="mm-upload-btn" class="mm-btn primary" disabled>☁️ 一鍵上傳給老師批閱</button>
+    </div>
+  </div>
+</div>
+
+<!-- 參考心智圖對照彈窗（12/12 全對解鎖） -->
+<div id="mm-ref-modal" class="modal-backdrop" style="z-index:65;">
+  <div class="modal-card">
+    <div class="modal-title">📖 社會 4-1 課本參考心智圖對照</div>
+    <div id="mm-ref-body" class="modal-body" style="font-size:14px;"></div>
+    <button id="mm-ref-close" class="btn-primary" style="width:100%;padding:10px;">關閉對照</button>
   </div>
 </div>
 
@@ -1537,9 +1663,241 @@
     }
     AudioEngine.playSuccess();
     document.getElementById('planner-modal').classList.remove('show');
+    document.getElementById('mm-hud-btn').style.display = 'inline-block';
     document.getElementById('summary-modal').classList.add('show');
   });
   document.getElementById('summary-close-btn').addEventListener('click', () => document.getElementById('summary-modal').classList.remove('show'));
+
+  // =========================================================================
+  // 7B. 社會 4-1 課本開放填空心智圖（嚴格課本字詞比對 + 縮放平移 + GAS 上傳）
+  // =========================================================================
+  const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycby21k-9eFA01r6HHDoXl5n078uNMH-rvP1gZ_3wF3UZexZcGdIo2cMris16tvq9eXrnyw/exec';
+  const MINDMAP_NODES = [
+    // 主幹一：傳統的生活作息 (P.72–73)
+    { id: 'n1',  branch: 1, page: 'P.72', x: 24,   y: 36,  q: '傳統農業居民一天的作息：', ref: '日出而作，日入而息', accept: ['日出而作', '日出而作日入而息'] },
+    { id: 'n2',  branch: 1, page: 'P.73', x: 24,   y: 162, q: '漢人種稻步驟 5（將秧苗插入田中）：', ref: '插秧', accept: ['插秧'] },
+    { id: 'n3',  branch: 1, page: 'P.73', x: 24,   y: 288, q: '達悟族祈求漁獲豐碩的祭典：', ref: '招魚祭（飛魚招魚祭）', accept: ['招魚祭', '飛魚招魚祭'] },
+    { id: 'n4',  branch: 1, page: 'P.73', x: 24,   y: 414, q: '最後一次吃飛魚乾、不浪費食物的祭典：', ref: '終食祭（飛魚終食祭）', accept: ['終食祭', '飛魚終食祭'] },
+    // 主幹二：傳統生活作息的依據 (P.74–77)
+    { id: 'n5',  branch: 2, page: 'P.74', x: 1030, y: 36,  q: '魯凱族冬季打獵經驗流傳方式：', ref: '口耳相傳', accept: ['口耳相傳'] },
+    { id: 'n6',  branch: 2, page: 'P.75', x: 1030, y: 162, q: '布農族在木板刻畫符號的曆法：', ref: '木刻畫曆', accept: ['木刻畫曆', '畫圖'] },
+    { id: 'n7',  branch: 2, page: 'P.76', x: 1030, y: 288, q: '漢人記錄農曆、作物魚類與宜忌的曆書：', ref: '農民曆', accept: ['農民曆'] },
+    { id: 'n8',  branch: 2, page: 'P.77', x: 1030, y: 414, q: '不看農民曆、代表「我愛你」的結婚日：', ref: '5月20日', accept: ['5月20日', '五月二十日', '5/20', '520'] },
+    // 主幹三：現代的生活作息 (P.78–79)
+    { id: 'n9',  branch: 3, page: 'P.78', x: 160,  y: 660, q: '現代人普遍配合安排生活的曆法：', ref: '陽曆（國曆）', accept: ['陽曆', '國曆'] },
+    { id: 'n10', branch: 3, page: 'P.79', x: 415,  y: 660, q: '區分工作日與週末兩天休息的制度：', ref: '週休二日', accept: ['周休二日', '週休二日'] },
+    { id: 'n11', branch: 3, page: 'P.78', x: 670,  y: 660, q: '12 月月曆中媽媽夜間工作的作息：', ref: '媽媽值夜班（值夜班）', accept: ['值夜班', '媽媽值夜班'] },
+    { id: 'n12', branch: 3, page: 'P.79', x: 925,  y: 660, q: '現代人依個人需求安排時間的特色：', ref: '彈性（彈性安排）', accept: ['彈性', '彈性安排'] }
+  ];
+
+  const mmState = { answers: {}, correct: {}, wrongCount: 0, tx: 0, ty: 0, scale: 0.85, dragging: false, lx: 0, ly: 0 };
+
+  function normTextbook(s) {
+    return String(s || '').trim()
+      .replace(/[\s，,。、．·\-—（）()「」『』]/g, '')
+      .replace(/臺/g, '台').replace(/曬/g, '晒').replace(/週/g, '周').toLowerCase();
+  }
+
+  function showMmAlert(msg, isOk) {
+    const el = document.getElementById('mm-alert');
+    el.textContent = msg;
+    el.className = isOk ? 'ok' : '';
+    el.style.display = 'block';
+  }
+
+  function renderMindmapSVG() {
+    const svg = document.getElementById('mm-svg');
+    const lines = [
+      [640, 388, 373, 175, '#e59437'],
+      [640, 388, 908, 175, '#4aa3df'],
+      [640, 418, 640, 560, '#44c28f']
+    ];
+    const bPos = { 1: [285, 175, '#e59437'], 2: [996, 175, '#4aa3df'], 3: [640, 610, '#44c28f'] };
+    let html = '';
+    lines.forEach(([x1, y1, x2, y2, c]) => {
+      html += `<path d="M${x1},${y1} C${(x1+x2)/2},${y1} ${(x1+x2)/2},${y2} ${x2},${y2}" stroke="${c}" stroke-width="4" fill="none" opacity="0.85"/>`;
+    });
+    MINDMAP_NODES.forEach((n) => {
+      const [bx, by, col] = bPos[n.branch];
+      const nx = n.branch === 1 ? n.x + 226 : (n.branch === 2 ? n.x : n.x + 113);
+      const ny = n.branch === 3 ? n.y : n.y + 46;
+      html += `<path d="M${bx},${by} Q${(bx+nx)/2},${by} ${nx},${ny}" stroke="${col}" stroke-width="2.4" fill="none" opacity="0.65"/>`;
+    });
+    svg.innerHTML = html;
+  }
+
+  function buildMindmapNodes() {
+    const layer = document.getElementById('mm-nodes-layer');
+    layer.innerHTML = '';
+    MINDMAP_NODES.forEach((n) => {
+      const card = document.createElement('div');
+      card.className = 'mm-node';
+      card.id = 'mm-card-' + n.id;
+      card.style.left = n.x + 'px';
+      card.style.top = n.y + 'px';
+      card.innerHTML = `
+        <div class="mm-node-meta"><span>節點 ${n.id.slice(1)}</span><span class="mm-page-tag">課本 ${n.page}</span></div>
+        <div class="mm-node-q">${n.q}</div>
+        <div class="mm-input-row">
+          <input class="mm-input" id="mm-in-${n.id}" type="text" placeholder="翻 ${n.page} 填課本用詞">
+          <button class="mm-check-btn" data-id="${n.id}">核對</button>
+        </div>`;
+      const inp = card.querySelector('input');
+      const btn = card.querySelector('button');
+      const verify = () => verifyMindmapNode(n, inp, card);
+      btn.addEventListener('click', verify);
+      inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') verify(); });
+      layer.appendChild(card);
+    });
+    renderMindmapSVG();
+  }
+
+  function verifyMindmapNode(n, inp, card) {
+    const raw = inp.value.trim();
+    if (!raw) {
+      showMmAlert(`⚠️ 請先翻閱課本 ${n.page}，輸入「${n.q.replace('：', '')}」的課本用詞！`, false);
+      return;
+    }
+    const nv = normTextbook(raw);
+    const ok = n.accept.some((a) => normTextbook(a) === nv);
+    if (ok) {
+      AudioEngine.playSuccess();
+      card.classList.remove('wrong');
+      card.classList.add('correct');
+      mmState.answers[n.id] = raw;
+      mmState.correct[n.id] = true;
+      showMmAlert(`✅ 正確！「${raw}」符合課本 ${n.page} 用詞！`, true);
+    } else {
+      AudioEngine.playWrong();
+      mmState.wrongCount++;
+      mmState.correct[n.id] = false;
+      delete mmState.answers[n.id];
+      card.classList.remove('correct', 'wrong');
+      void card.offsetWidth;
+      card.classList.add('wrong');
+      inp.value = '';
+      inp.focus();
+      showMmAlert(`❌ 錯誤打回重寫：「${raw}」與課本 ${n.page} 用詞不符！請翻開課本 ${n.page} 核對正確字詞後重填。`, false);
+    }
+    updateMindmapProgress();
+  }
+
+  function updateMindmapProgress() {
+    const done = Object.values(mmState.correct).filter(Boolean).length;
+    document.getElementById('mm-progress').textContent = `🧠 社會 4-1 課本心智圖製作（${done}/${MINDMAP_NODES.length}）`;
+    const allDone = done === MINDMAP_NODES.length;
+    const refBtn = document.getElementById('mm-ref-btn');
+    const upBtn = document.getElementById('mm-upload-btn');
+    refBtn.disabled = !allDone;
+    refBtn.textContent = allDone ? '📖 參考心智圖對照（已解鎖）' : '📖 參考心智圖對照（全對解鎖）';
+    upBtn.disabled = !allDone;
+  }
+
+  function applyMmTransform() {
+    document.getElementById('mm-stage').style.transform = `translate(${mmState.tx}px, ${mmState.ty}px) scale(${mmState.scale})`;
+  }
+  function centerMindmap() {
+    const vp = document.getElementById('mm-viewport');
+    const s = Math.min((vp.clientWidth - 20) / 1280, (vp.clientHeight - 20) / 820, 1.0);
+    mmState.scale = Math.max(0.38, s);
+    mmState.tx = (vp.clientWidth - 1280 * mmState.scale) * 0.5;
+    mmState.ty = (vp.clientHeight - 820 * mmState.scale) * 0.5;
+    applyMmTransform();
+  }
+
+  function openMindmapWorkspace() {
+    document.getElementById('summary-modal').classList.remove('show');
+    document.getElementById('mm-hud-btn').style.display = 'inline-block';
+    document.getElementById('mindmap-overlay').classList.add('show');
+    if (!document.getElementById('mm-nodes-layer').children.length) buildMindmapNodes();
+    centerMindmap();
+  }
+
+  document.getElementById('open-mindmap-btn').addEventListener('click', () => { AudioEngine.playClick(); openMindmapWorkspace(); });
+  document.getElementById('mm-hud-btn').addEventListener('click', () => { AudioEngine.playClick(); openMindmapWorkspace(); });
+  document.getElementById('mm-close-btn').addEventListener('click', () => document.getElementById('mindmap-overlay').classList.remove('show'));
+  document.getElementById('mm-zoom-in').addEventListener('click', () => { mmState.scale = Math.min(1.5, mmState.scale + 0.12); applyMmTransform(); });
+  document.getElementById('mm-zoom-out').addEventListener('click', () => { mmState.scale = Math.max(0.35, mmState.scale - 0.12); applyMmTransform(); });
+  document.getElementById('mm-center').addEventListener('click', centerMindmap);
+  document.getElementById('mm-reset').addEventListener('click', () => {
+    mmState.answers = {}; mmState.correct = {};
+    MINDMAP_NODES.forEach((n) => {
+      const inp = document.getElementById('mm-in-' + n.id);
+      const card = document.getElementById('mm-card-' + n.id);
+      if (inp) inp.value = '';
+      if (card) card.classList.remove('correct', 'wrong');
+    });
+    updateMindmapProgress();
+    showMmAlert('已清空所有空格，請對照課本重新填寫。', true);
+  });
+
+  document.getElementById('mm-ref-btn').addEventListener('click', () => {
+    const body = MINDMAP_NODES.map((n) => `• <strong>${n.page}</strong> ${n.q} <span style="color:#7ee8fa;font-weight:700;">${n.ref}</span>`).join('<br>');
+    document.getElementById('mm-ref-body').innerHTML = body;
+    document.getElementById('mm-ref-modal').classList.add('show');
+  });
+  document.getElementById('mm-ref-close').addEventListener('click', () => document.getElementById('mm-ref-modal').classList.remove('show'));
+
+  // 畫布拖曳平移與滾輪縮放
+  const mmVp = document.getElementById('mm-viewport');
+  mmVp.addEventListener('mousedown', (e) => {
+    if (e.target.closest('.mm-node')) return;
+    mmState.dragging = true; mmState.lx = e.clientX; mmState.ly = e.clientY;
+  });
+  window.addEventListener('mousemove', (e) => {
+    if (!mmState.dragging) return;
+    mmState.tx += e.clientX - mmState.lx; mmState.ty += e.clientY - mmState.ly;
+    mmState.lx = e.clientX; mmState.ly = e.clientY; applyMmTransform();
+  });
+  window.addEventListener('mouseup', () => { mmState.dragging = false; });
+  mmVp.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    mmState.scale = Math.max(0.35, Math.min(1.5, mmState.scale + (e.deltaY < 0 ? 0.08 : -0.08)));
+    applyMmTransform();
+  }, { passive: false });
+
+  // GAS 網址設定與一鍵上傳
+  function getGasUrl() { return (localStorage.getItem('social41_gas_url') || DEFAULT_GAS_URL || '').trim(); }
+  document.getElementById('mm-gas-cfg-btn').addEventListener('click', () => {
+    const cur = getGasUrl();
+    const val = prompt('請貼上 Google Apps Script 部署後的 Web App 網址 (https://script.google.com/macros/s/.../exec)：', cur);
+    if (val !== null) {
+      localStorage.setItem('social41_gas_url', val.trim());
+      showMmAlert(val.trim() ? '✅ 已儲存 GAS 上傳網址！' : '已清除 GAS 網址設定。', true);
+    }
+  });
+  document.getElementById('mm-upload-btn').addEventListener('click', async () => {
+    const sid = document.getElementById('mm-student-id').value.trim();
+    if (!sid) { showMmAlert('⚠️ 請先輸入你的學號、帳號或座號（例如 40305 或 735831）再上傳！', false); return; }
+    const url = getGasUrl();
+    if (!url) { showMmAlert('⚠️ 尚未設定 GAS 網址！請老師點「⚙️ GAS 網址」貼上部署後的 Web App URL。', false); return; }
+    const btn = document.getElementById('mm-upload-btn');
+    btn.disabled = true; btn.textContent = '⏳ 上傳中...';
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'submit',
+          userId: sid,
+          completedCount: Object.values(mmState.correct).filter(Boolean).length,
+          wrongCount: mmState.wrongCount,
+          answers: mmState.answers
+        })
+      });
+      const json = await res.json();
+      if (json.status === 'ok') {
+        AudioEngine.playSuccess();
+        showMmAlert(`🎉 上傳成功！已配對【${json.seatLabel}】並送交給老師批閱（${json.updatedAt}）。`, true);
+      } else {
+        showMmAlert('❌ 上傳失敗：' + (json.message || '未知錯誤'), false);
+      }
+    } catch (err) {
+      showMmAlert('❌ 連線失敗，請確認教室網路與 GAS Web App 權限是否設為「任何人」：' + err.message, false);
+    } finally {
+      btn.disabled = false; btn.textContent = '☁️ 一鍵上傳給老師批閱';
+    }
+  });
 
   document.getElementById('start-btn').addEventListener('click', () => {
     AudioEngine.init(); AudioEngine.playClick(); state.started = true;
@@ -1558,7 +1916,7 @@
   let lastTime = performance.now();
   function loop(now) {
     requestAnimationFrame(loop);
-    if (contextLost) return;
+    if (contextLost || document.getElementById('mindmap-overlay').classList.contains('show')) return;
     const dt = Math.min(0.05, (now - lastTime) * 0.001); lastTime = now; const t = now * 0.001;
 
     state.fpsFrames++;
@@ -1632,6 +1990,7 @@
     jumpAct: (a) => advanceToAct(a),
     openTimeline: () => openTimelineModal(),
     openPlanner: () => document.getElementById('planner-modal').classList.add('show'),
+    openMindmap: () => openMindmapWorkspace(),
     focusStation: (id) => {
       const st = STATIONS[id]; if (!st) return;
       state.px = st.viewX || st.x; state.pz = st.viewZ || (st.z + 3.8);

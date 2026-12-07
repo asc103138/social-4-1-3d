@@ -4,6 +4,8 @@
 - **專案目錄**：`G:\我的雲端硬碟\115四上教材\社會4-1_3D閱讀`
 - **GitHub Repo**：`https://github.com/asc103138/social-4-1-3d`
 - **GitHub Pages**：`https://asc103138.github.io/social-4-1-3d/`
+- **教師批閱頁**：`https://asc103138.github.io/social-4-1-3d/teacher.html`
+- **GAS 後端**：`google_sheets_gas_code.js`（已部署並內嵌於 `index.html` 與 `teacher.html` 之 `DEFAULT_GAS_URL`）
 - **主程式**：`index.html`（單檔純 WebGL2、零外部 CDN/資源請求）
 - **RDQ 規格卡**：`..\rdq\RDQ-spec-social-4-1-3d-20261201.md`（`status: confirmed`, `revisions: 3`）
 

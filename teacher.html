@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>教師批閱工作台 — 社會 4-1《生活的作息》心智圖</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: "PingFang TC", "Microsoft JhengHei", "Noto Sans TC", sans-serif;
+    background: #0c1424; color: #f4efe6; min-height: 100vh; display: flex; flex-direction: column;
+  }
+  header {
+    padding: 12px 18px; background: #131f36; border-bottom: 1.5px solid rgba(255, 212, 121, 0.35);
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
+  }
+  h1 { font-size: 18px; color: #ffd479; }
+  .cfg-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  input[type="text"], textarea, select {
+    background: #0b1220; color: #fff; border: 1px solid rgba(255, 212, 121, 0.4);
+    border-radius: 8px; padding: 7px 10px; font-size: 13.5px; font-family: inherit;
+  }
+  .btn {
+    cursor: pointer; border: 1px solid rgba(255, 212, 121, 0.45); background: #1b2b4a;
+    color: #fff; padding: 7px 13px; border-radius: 8px; font-size: 13px; font-weight: 700;
+  }
+  .btn.primary { background: linear-gradient(135deg, #ffe08a, #e59437); color: #1f1408; border: none; }
+  #status-bar {
+    padding: 7px 18px; font-size: 13px; background: rgba(126, 232, 250, 0.1);
+    color: #b7eef8; border-bottom: 1px solid rgba(126, 232, 250, 0.25);
+  }
+  main { flex: 1; display: grid; grid-template-columns: 300px 1fr; min-height: 0; }
+  @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+  aside {
+    background: #101a2e; border-right: 1px solid rgba(255, 255, 255, 0.12);
+    padding: 12px; overflow-y: auto; max-height: calc(100vh - 108px);
+  }
+  .roster-item {
+    cursor: pointer; padding: 10px 12px; border-radius: 10px; margin-bottom: 8px;
+    background: rgba(255, 255, 255, 0.04); border: 1px solid rgba(255, 255, 255, 0.12);
+  }
+  .roster-item.active { border-color: #ffd479; background: rgba(255, 212, 121, 0.14); }
+  .roster-seat { font-weight: 800; font-size: 14.5px; color: #fff6e0; }
+  .roster-meta { font-size: 12px; color: #9cb4d4; margin-top: 3px; display: flex; justify-content: space-between; }
+  .badge { padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+  .badge.graded { background: rgba(96, 211, 148, 0.22); color: #9cf5c4; }
+  .badge.pending { background: rgba(255, 212, 121, 0.2); color: #ffd479; }
+
+  section { padding: 18px; overflow-y: auto; max-height: calc(100vh - 108px); }
+  .student-header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 10px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid rgba(255,255,255,0.12);
+  }
+  .branches-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .branch-box {
+    background: #14213a; border-radius: 14px; padding: 12px 14px;
+    border-top: 4px solid #e59437;
+  }
+  .branch-box.b2 { border-top-color: #4aa3df; }
+  .branch-box.b3 { border-top-color: #44c28f; }
+  .branch-title { font-size: 15px; font-weight: 800; margin-bottom: 10px; color: #ffe39f; }
+  .node-row {
+    background: rgba(255, 255, 255, 0.04); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px;
+    font-size: 13px; line-height: 1.5;
+  }
+  .node-ans { font-size: 14.5px; font-weight: 800; color: #7ee8fa; margin-top: 3px; }
+  .grade-panel {
+    background: #131f36; border: 1.5px solid rgba(255, 212, 121, 0.45);
+    border-radius: 14px; padding: 14px 16px;
+  }
+  .grade-row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>📋 社會 4-1《生活的作息》心智圖・教師批閱工作台</h1>
+  <div class="cfg-bar">
+    <input id="gas-url" type="text" style="width:320px;" placeholder="貼上 GAS Web App 網址 (https://script.google.com/.../exec)">
+    <button id="load-btn" class="btn primary">🔄 載入全班作答</button>
+    <button id="demo-btn" class="btn">🧪 載入示範資料</button>
+  </div>
+</header>
+<div id="status-bar">請貼上 google_sheets_gas_code.js 部署後的 Web App URL 並點選「載入全班作答」，或點「載入示範資料」預覽介面。</div>
+<main>
+  <aside id="roster-list">
+    <div style="color:#8da4c4;font-size:13px;padding:12px;">尚未載入學生作答資料。</div>
+  </aside>
+  <section id="detail-view">
+    <div style="color:#8da4c4;font-size:14px;">👈 請從左側清單點選一位學生，檢視其 12 格課本心智圖並撰寫批閱評語。</div>
+  </section>
+</main>
+
+<script>
+(function() {
+  'use strict';
+  const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycby21k-9eFA01r6HHDoXl5n078uNMH-rvP1gZ_3wF3UZexZcGdIo2cMris16tvq9eXrnyw/exec';
+  const BRANCHES = [
+    { id: 1, cls: 'b1', title: '一、傳統的生活作息（P.72–73）', nodes: [
+      { id: 'n1', page: 'P.72', q: '一天作息', ref: '日出而作，日入而息' },
+      { id: 'n2', page: 'P.73', q: '種稻步驟 5', ref: '插秧' },
+      { id: 'n3', page: 'P.73', q: '達悟祈福祭典', ref: '招魚祭' },
+      { id: 'n4', page: 'P.73', q: '最後吃飛魚乾祭典', ref: '終食祭' }
+    ]},
+    { id: 2, cls: 'b2', title: '二、傳統作息的依據（P.74–77）', nodes: [
+      { id: 'n5', page: 'P.74', q: '魯凱族傳承方式', ref: '口耳相傳' },
+      { id: 'n6', page: 'P.75', q: '布農族木板曆法', ref: '木刻畫曆' },
+      { id: 'n7', page: 'P.76', q: '漢人傳統曆書', ref: '農民曆' },
+      { id: 'n8', page: 'P.77', q: '有意義結婚日期', ref: '5月20日' }
+    ]},
+    { id: 3, cls: 'b3', title: '三、現代的生活作息（P.78–79）', nodes: [
+      { id: 'n9',  page: 'P.78', q: '現代通用曆法', ref: '陽曆／國曆' },
+      { id: 'n10', page: 'P.79', q: '週末兩天休息制度', ref: '週休二日' },
+      { id: 'n11', page: 'P.78', q: '媽媽夜間工作', ref: '值夜班' },
+      { id: 'n12', page: 'P.79', q: '現代安排時間特色', ref: '彈性' }
+    ]}
+  ];
+
+  let records = [];
+  let selectedIdx = -1;
+  const urlInput = document.getElementById('gas-url');
+  urlInput.value = localStorage.getItem('social41_gas_url') || DEFAULT_GAS_URL;
+
+  function setStatus(msg) { document.getElementById('status-bar').textContent = msg; }
+
+  function renderRoster() {
+    const el = document.getElementById('roster-list');
+    if (!records.length) {
+      el.innerHTML = '<div style="color:#8da4c4;font-size:13px;padding:12px;">目前尚無學生上傳紀錄。</div>';
+      return;
+    }
+    el.innerHTML = '';
+    records.forEach((rec, i) => {
+      const div = document.createElement('div');
+      div.className = 'roster-item' + (i === selectedIdx ? ' active' : '');
+      div.innerHTML = `
+        <div class="roster-seat">${rec.seatLabel}</div>
+        <div class="roster-meta">
+          <span>完成 ${rec.completedCount}/12・重寫 ${rec.wrongCount} 次</span>
+          <span class="badge ${rec.grade ? 'graded' : 'pending'}">${rec.grade ? '已批閱：' + rec.grade : '待批閱'}</span>
+        </div>`;
+      div.addEventListener('click', () => { selectedIdx = i; renderRoster(); renderDetail(); });
+      el.appendChild(div);
+    });
+  }
+
+  function renderDetail() {
+    const view = document.getElementById('detail-view');
+    const rec = records[selectedIdx];
+    if (!rec) return;
+    let gridHtml = '<div class="branches-grid">';
+    BRANCHES.forEach((b) => {
+      gridHtml += `<div class="branch-box ${b.cls}"><div class="branch-title">${b.title}</div>`;
+      b.nodes.forEach((n) => {
+        const val = (rec.answers && rec.answers[n.id]) ? rec.answers[n.id] : '（未填寫）';
+        gridHtml += `<div class="node-row"><div><strong style="color:#ffd479;">${n.page}</strong> ${n.q}</div><div class="node-ans">${val}</div></div>`;
+      });
+      gridHtml += '</div>';
+    });
+    gridHtml += '</div>';
+
+    view.innerHTML = `
+      <div class="student-header">
+        <div>
+          <h2 style="font-size:20px;color:#ffd479;">${rec.seatLabel}</h2>
+          <div style="font-size:12.5px;color:#9cb4d4;margin-top:3px;">帳號 ID：${rec.userId}｜上傳時間：${rec.updatedAt}｜錯誤重寫次數：${rec.wrongCount}</div>
+        </div>
+      </div>
+      ${gridHtml}
+      <div class="grade-panel">
+        <div style="font-weight:800;color:#ffd479;font-size:15px;">✏️ 教師批閱與評語（回寫 Google 試算表）</div>
+        <div class="grade-row">
+          <label>等第：</label>
+          <select id="g-select">
+            <option value="優" ${rec.grade === '優' ? 'selected' : ''}>優（全對且確實翻閱課本）</option>
+            <option value="甲" ${rec.grade === '甲' ? 'selected' : ''}>甲（表現良好）</option>
+            <option value="乙" ${rec.grade === '乙' ? 'selected' : ''}>乙（尚可）</option>
+            <option value="需訂正" ${rec.grade === '需訂正' ? 'selected' : ''}>需訂正</option>
+          </select>
+          <input id="g-comment" type="text" style="flex:1;min-width:220px;" value="${rec.comment || ''}" placeholder="輸入給學生的批閱評語（例：能精準找出課本用詞，很棒！）">
+          <button id="g-save-btn" class="btn primary">💾 送出批閱評語</button>
+        </div>
+      </div>`;
+
+    document.getElementById('g-save-btn').addEventListener('click', () => saveGrade(rec));
+  }
+
+  async function saveGrade(rec) {
+    const grade = document.getElementById('g-select').value;
+    const comment = document.getElementById('g-comment').value.trim();
+    const url = urlInput.value.trim();
+    if (!url) {
+      rec.grade = grade; rec.comment = comment;
+      renderRoster();
+      setStatus(`✅（離線示範模式）已更新【${rec.seatLabel}】批閱：${grade}。若要同步至試算表請先貼上 GAS URL。`);
+      return;
+    }
+    setStatus('⏳ 正在回寫批閱評語至 Google 試算表...');
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'grade', userId: rec.userId, grade, comment })
+      });
+      const json = await res.json();
+      if (json.status === 'ok') {
+        rec.grade = grade; rec.comment = comment; rec.gradedAt = json.gradedAt;
+        renderRoster();
+        setStatus(`🎉 已成功回寫【${rec.seatLabel}】等第「${grade}」與評語至試算表（${json.gradedAt}）！`);
+      } else {
+        setStatus('❌ 回寫失敗：' + (json.message || '未知錯誤'));
+      }
+    } catch (err) {
+      setStatus('❌ 連線失敗：' + err.message);
+    }
+  }
+
+  document.getElementById('load-btn').addEventListener('click', async () => {
+    const url = urlInput.value.trim();
+    if (!url) { setStatus('⚠️ 請先貼上 GAS Web App URL！'); return; }
+    localStorage.setItem('social41_gas_url', url);
+    setStatus('⏳ 正在從 Google 試算表載入全班心智圖...');
+    try {
+      const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=list');
+      const json = await res.json();
+      if (json.status === 'ok') {
+        records = json.records || [];
+        selectedIdx = records.length ? 0 : -1;
+        renderRoster(); renderDetail();
+        setStatus(`✅ 成功載入全班 ${records.length} 筆心智圖作答紀錄！`);
+      } else {
+        setStatus('❌ 載入失敗：' + (json.message || '未知錯誤'));
+      }
+    } catch (err) {
+      setStatus('❌ 連線失敗，請確認 GAS 權限已設為「任何人」：' + err.message);
+    }
+  });
+
+  document.getElementById('demo-btn').addEventListener('click', () => {
+    records = [
+      {
+        userId: '735831', seatLabel: '4年3班 05號 (40305)', updatedAt: '2026-12-07 10:25:12',
+        completedCount: 12, wrongCount: 1, grade: '', comment: '',
+        answers: { n1:'日出而作', n2:'插秧', n3:'招魚祭', n4:'終食祭', n5:'口耳相傳', n6:'木刻畫曆', n7:'農民曆', n8:'5月20日', n9:'陽曆', n10:'週休二日', n11:'值夜班', n12:'彈性' }
+      },
+      {
+        userId: '585099', seatLabel: '4年3班 12號 (40312)', updatedAt: '2026-12-07 10:28:40',
+        completedCount: 12, wrongCount: 0, grade: '優', comment: '零錯誤一次完成，課本讀得很仔細！',
+        answers: { n1:'日出而作日入而息', n2:'插秧', n3:'飛魚招魚祭', n4:'飛魚終食祭', n5:'口耳相傳', n6:'木刻畫曆', n7:'農民曆', n8:'五月二十日', n9:'國曆', n10:'週休二日', n11:'媽媽值夜班', n12:'彈性安排' }
+      }
+    ];
+    selectedIdx = 0;
+    renderRoster(); renderDetail();
+    setStatus('🧪 已載入 4年3班 示範資料，您可先體驗視覺化批閱介面！');
+  });
+})();
+</script>
+</body>
+</html>
