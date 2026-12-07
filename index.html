@@ -331,7 +331,7 @@
   <div class="hud-right">
     <button id="mm-hud-btn" class="hud-btn" style="display:none;">🧠 心智圖</button>
     <button id="timeline-btn" class="hud-btn">📅 P.73 月份對照軸</button>
-    <button id="time-btn" class="hud-btn">☀️ 切換時辰</button>
+    <button id="time-btn" class="hud-btn">🌙 切換夜晚對比</button>
     <button id="mute-btn" class="hud-btn">🔊 音效開</button>
   </div>
 </div>
@@ -550,8 +550,8 @@
     farmer: {
       act: 1, type: 'dialogue', short: '① 農村', label: '① 日出而作農村（農夫阿公）', x: -7.5, z: -4.5, viewX: -7.2, viewZ: -1.0,
       lines: [
-        { speaker: '農夫阿公（課本 P.72）', focus: 'farmer', cue: 'wave', text: '小朋友早安！在傳統農業生活中，居民大多「[[日出而作，日入而息]]」——日出後就下田工作，日落時便回家休息。' },
-        { speaker: '農夫阿公（課本 P.73）', focus: 'farmer', cue: 'point', text: '前方是我們漢人種稻的「兩穫田區與晒穀場」！臺灣的稻米通常一年可以種植並收穫兩次，包含[[插秧]]、除草施肥、收割打穀與晒穀。' },
+        { speaker: '農夫阿公（課本 P.72）', focus: 'farmer', cue: 'wave', text: '小朋友早安！在傳統農業生活中，居民大多「[[日出而作，日入而息]]」——日出後我就到水田邊下田工作，日落天黑時便收工回三合院休息。' },
+        { speaker: '農夫阿公（課本 P.73）', focus: 'farmer', cue: 'point', text: '試著點右上角「切換白天／夜晚」看看！晚上天黑我就會回到三合院門口休息喔！前方是漢人種稻的「兩穫田區與晒穀場」，臺灣稻米一年通常可種植收穫兩次，包含[[插秧]]、除草施肥與收割。' },
         { speaker: '農夫阿公（課本 P.73）', focus: 'farmer', cue: 'nod', text: '現在插秧、收割等農事多已機械化囉！你可以轉身看看晒穀場和現代收割機模型，也可以去右邊海灣拜訪達悟族長老！' }
       ]
     },
@@ -612,7 +612,7 @@
     clerk: {
       act: 3, type: 'dialogue', short: '② 超商夜班', label: '② 24H 超商與夜班工作區（P.78–79）', x: 1.5, z: -5.5, viewX: 1.5, viewZ: -1.8,
       lines: [
-        { speaker: '超商店員（課本 P.78–79）', focus: 'clerk', cue: 'wave', text: '現代生活和過去很不一樣！因為產業與生活需求，像我這樣的超商店員或課本裡「媽媽值夜班」，都需要配合彈性排班。' },
+        { speaker: '超商店員（課本 P.78–79）', focus: 'clerk', cue: 'wave', text: '現代生活和過去很不一樣！試著點右上角「切換白天／夜晚」對比看看——就算天黑了，24 小時超商和夜市依然亮著燈，像我或課本裡「媽媽值夜班」都還在工作喔！' },
         { speaker: '超商店員（課本 P.79）', focus: 'clerk', cue: 'nod', text: '現在的人可以依據個人需求，彈性安排工作、學習與休閒娛樂的時間，生活內容變得更加豐富多元！' }
       ]
     },
@@ -1401,6 +1401,19 @@
     }
   }
 
+  function isNightMode() { return state.sunPhase >= 0.55; }
+
+  // 依據白天／夜晚動態更新農夫位置（白天在水田邊工作，夜晚回三合院門口休息）
+  function syncDayNightRoles() {
+    const night = isNightMode();
+    ROLES.farmer.x = night ? -7.5 : -7.2;
+    ROLES.farmer.z = night ? -7.8 : -2.6;
+    STATIONS.farmer.x = ROLES.farmer.x;
+    STATIONS.farmer.z = ROLES.farmer.z;
+    STATIONS.farmer.viewX = ROLES.farmer.x;
+    STATIONS.farmer.viewZ = ROLES.farmer.z + 3.4;
+  }
+
   function drawDetailedCharacter(key, time) {
     const c = ROLES[key];
     const speaking = state.dialogueQueue && state.camFocusRole === key;
@@ -1416,6 +1429,7 @@
     const cue = speaking ? state.activeCue : 'idle';
     const nod = (cue === 'nod') ? Math.sin(time * 7) * 0.14 : Math.sin(time * 1.4 + c.x) * 0.03;
     const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+    const farmerWorking = (key === 'farmer' && !isNightMode() && !speaking);
 
     // 1. 鞋子與雙腿褲管
     drawMesh(boxMesh, c.x - rx*0.12 + fx*0.04, 0.06, c.z - rz*0.12 + fz*0.04, 0, yaw, 0, 0.15, 0.10, 0.22, 0.16, 0.14, 0.14, 4, 0);
@@ -1472,9 +1486,11 @@
       drawMesh(boxMesh, c.x + fx*0.19, headY + 0.12, c.z + fz*0.19, 0, yaw, 0, 0.28, 0.03, 0.18, 0.95, 0.52, 0.14, 0, 0);
     }
 
-    // 5. 左右雙臂自然擺動與手掌（右手實際握住道具，消除懸空）
+    // 5. 左右雙臂自然擺動與手掌（白天農夫揮鋤工作，夜晚休息；右手實際握住道具）
     const lSwing = Math.sin(time * 2.2 + c.x) * 0.12 + (speaking ? 0.18 : 0);
-    const rLift = (cue === 'wave' || cue === 'point' || cue === 'torch' || cue === 'book') ? -0.85 + Math.sin(time * 5.0) * 0.18 : -0.25 + Math.sin(time * 2.0 + c.x) * 0.08;
+    const rLift = farmerWorking
+      ? (-0.75 + Math.sin(time * 4.2) * 0.35)
+      : ((cue === 'wave' || cue === 'point' || cue === 'torch' || cue === 'book') ? -0.85 + Math.sin(time * 5.0) * 0.18 : -0.25 + Math.sin(time * 2.0 + c.x) * 0.08);
 
     // 左肩、左臂、左手掌
     const lx = c.x - rx*0.29, lz = c.z - rz*0.29;
@@ -1592,10 +1608,11 @@
   function drawAct2Scene(time) {
     drawMesh(quadMesh, 0, 0, 0, 0, 0, 0, 180, 1, 180, 0.36, 0.48, 0.26, 0, 0);
 
-    // 1. 魯凱族冬季打獵口耳相傳營地 (-8.5, -3.0)
+    // 1. 魯凱族冬季打獵口耳相傳營地 (-8.5, -3.0)：夜晚營火更旺盛
+    const fireScale = isNightMode() ? 1.35 : 0.85;
     drawMesh(boxMesh, -10.8, 1.6, -6.2, 0, 0.25, 0, 3.8, 3.2, 3.0, 0.38, 0.40, 0.44, 4, 0);
     drawMesh(boxMesh, -10.8, 3.4, -6.2, 0, 0.25, 0, 4.4, 0.5, 3.5, 0.28, 0.30, 0.34, 4, 0);
-    drawMesh(sphMesh, -6.5, 0.35, -3.2, 0, 0, 0, 0.45, 0.58, 0.45, 1.0, 0.54, 0.16, 6, 0);
+    drawMesh(sphMesh, -6.5, 0.35 * fireScale, -3.2, 0, 0, 0, 0.45 * fireScale, 0.58 * fireScale, 0.45 * fireScale, 1.0, 0.54, 0.16, 6, 0);
     drawMesh(cylMesh, -6.8, 0.9, -5.2, 0, 0, 0, 0.08, 1.8, 0.08, 0.48, 0.30, 0.15, 2, 0);
 
     // 2. 布農族木刻畫曆展台（高解析 Canvas 刻畫象形符號＋木框）
@@ -1642,11 +1659,14 @@
     drawMesh(boxMesh, 1.5, 1.55, -7.48, 0, 0, 0, 6.0, 2.4, 0.10, 0.82, 0.95, 1.0, 6, 0);
     for (let m = -2; m <= 2; m += 2) drawMesh(boxMesh, 1.5 + m*1.0, 1.55, -7.42, 0, 0, 0, 0.10, 2.4, 0.06, 0.20, 0.24, 0.28, 7, 0);
 
-    // 3. 公園・超市・夜市 (8.8, -1.5) + 夜市繁中招牌 + 行駛公車
+    // 3. 公園・超市・夜市 (8.8, -1.5) + 夜市夜晚點亮燈籠排 + 行駛公車
+    const night = isNightMode();
     drawMesh(quadMesh, 9.0, 0.02, -1.0, 0, 0, 0, 7.5, 1, 7.5, 0.26, 0.52, 0.28, 0, 0);
     drawMesh(boxMesh, 8.2, 1.2, -2.5, 0, -0.3, 0, 2.6, 2.2, 1.6, 0.92, 0.32, 0.22, 1, 0);
     drawTexturedBoard('nightmarket', 8.0, 2.6, -1.9, -0.3, 2.5, 0.78, 7);
-    drawMesh(sphMesh, 8.2, 2.0, -1.6, 0, 0, 0, 0.32, 0.32, 0.32, 1.0, 0.78, 0.24, 6, 0);
+    for (let k = -1; k <= 1; k++) {
+      drawMesh(sphMesh, 8.2 + k * 0.75, 2.0, -1.6 + k * 0.22, 0, 0, 0, 0.28, 0.34, 0.28, 1.0, night ? 0.72 : 0.38, night ? 0.20 : 0.22, night ? 6 : 1, 0);
+    }
     drawMesh(boxMesh, 10.2, 0.6, 0.2, 0, -0.3, 0, 1.2, 0.9, 1.6, 0.25, 0.62, 0.88, 7, 0);
     const busX = ((time * 4.5 + 15) % 30) - 15;
     drawMesh(boxMesh, busX, 1.15, -13.2, 0, 1.5708, 0, 2.1, 2.1, 5.2, 0.22, 0.56, 0.88, 7, 0);
@@ -1754,12 +1774,14 @@
     const doneCount = actStations.filter(([id]) => state.visited[id]).length;
     const names = { 1: '第 1 幕：傳統的生活作息（P.72–73）', 2: '第 2 幕：傳統作息的依據（P.74–77）', 3: '第 3 幕：現代的生活作息（P.78–79）' };
     document.getElementById('hud-act').textContent = `${names[state.act]}（${doneCount}/${actStations.length}）`;
-    const p = ((state.sunPhase % 1) + 1) % 1;
-    let ts = '卯時 06:00（日出）';
-    if (p >= 0.18 && p < 0.40) ts = '午時 12:00（正午）';
-    else if (p >= 0.40 && p < 0.62) ts = '酉時 17:30（日落）';
-    else if (p >= 0.62) ts = '亥時 21:00（夜晚）';
-    document.getElementById('hud-time').textContent = `時辰：${ts}`;
+    const night = isNightMode();
+    const teachLine = {
+      1: night ? '🌙 夜晚｜日入而息：天黑收工，農夫回到三合院休息' : '☀️ 白天｜日出而作：農夫在水田邊下田工作',
+      2: night ? '🌙 夜晚｜冬季圍火：魯凱族長輩圍著營火口耳相傳' : '☀️ 白天｜傳統依據：觀察口耳相傳、木刻畫曆與農民曆',
+      3: night ? '🌙 夜晚｜現代夜間：不受日落限制，24H超商、值夜班與逛夜市！' : '☀️ 白天｜現代白天：配合陽曆上學、採買與工作'
+    };
+    document.getElementById('hud-time').textContent = teachLine[state.act];
+    document.getElementById('time-btn').textContent = night ? '☀️ 切換白天對比' : '🌙 切換夜晚對比';
 
     const nextEntry = getNextTarget();
     const nextId = nextEntry ? nextEntry[0] : null;
@@ -2236,11 +2258,23 @@
 
   document.getElementById('start-btn').addEventListener('click', () => {
     AudioEngine.init(); AudioEngine.playClick(); state.started = true;
+    state.sunPhase = 0.16;
+    syncDayNightRoles();
     const first = getNextTarget();
     if (first) state.yaw = Math.atan2(-(first[1].x - state.px), -(first[1].z - state.pz));
     document.getElementById('launch-screen').classList.add('hidden'); updateHUD();
   });
-  document.getElementById('time-btn').addEventListener('click', () => { AudioEngine.playClick(); state.sunPhase = (state.sunPhase + 0.25) % 1; updateHUD(); });
+  document.getElementById('time-btn').addEventListener('click', () => {
+    AudioEngine.playClick();
+    state.sunPhase = isNightMode() ? 0.16 : 0.75;
+    syncDayNightRoles();
+    updateHUD();
+    const el = document.getElementById('toast-hint');
+    el.textContent = document.getElementById('hud-time').textContent;
+    el.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 3200);
+  });
   document.getElementById('mute-btn').addEventListener('click', (e) => { e.target.textContent = AudioEngine.toggleMute() ? '🔇 靜音中' : '🔊 音效開'; });
   document.getElementById('interact-btn').addEventListener('click', triggerInteract);
 
