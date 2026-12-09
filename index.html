@@ -295,6 +295,21 @@
     border: 1px solid rgba(255, 212, 121, 0.5); background: #0b1220; color: #fff;
     font-size: 13px; user-select: text; -webkit-user-select: text; touch-action: auto;
   }
+
+  /* 3D 獎勵小遊戲 HUD 與漂浮得分特效 */
+  #mg-hud {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 30;
+    display: none; gap: 14px; align-items: center; padding: 8px 20px; border-radius: 999px;
+    background: rgba(12, 20, 38, 0.88); border: 2px solid #ffd479;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); font-size: 15px; font-weight: 800; color: #fff6e0;
+  }
+  #mg-hud.show { display: flex; }
+  .mg-pop {
+    position: fixed; z-index: 32; pointer-events: none; font-size: 20px; font-weight: 900;
+    color: #ffe08a; text-shadow: 0 2px 10px rgba(0, 0, 0, 0.85);
+    animation: mgFloatUp 0.75s ease-out forwards;
+  }
+  @keyframes mgFloatUp { 0%{opacity:1;transform:translate(-50%,0) scale(1)} 100%{opacity:0;transform:translate(-50%,-48px) scale(1.2)} }
 </style>
 </head>
 <body>
@@ -329,6 +344,7 @@
     <div id="hud-nav" class="hud-nav-row"></div>
   </div>
   <div class="hud-right">
+    <button id="mg-hud-btn" class="hud-btn" style="display:none;background:linear-gradient(135deg,#ffe08a,#e59437);color:#1f1408;border:none;">🎮 獎勵小遊戲</button>
     <button id="mm-hud-btn" class="hud-btn" style="display:none;">🧠 心智圖</button>
     <button id="timeline-btn" class="hud-btn">📅 P.73 月份對照軸</button>
     <button id="time-btn" class="hud-btn">🌙 切換夜晚對比</button>
@@ -481,6 +497,26 @@
       <button id="mm-gas-cfg-btn" class="mm-btn" title="設定 GAS 部署網址">⚙️ GAS 網址</button>
       <input id="mm-student-id" class="mm-id-input" type="text" placeholder="輸入學號或座號 (如 40305)">
       <button id="mm-upload-btn" class="mm-btn primary" disabled>☁️ 一鍵上傳給老師批閱</button>
+      <button id="mm-reward-btn" class="mm-btn primary" style="display:none;background:linear-gradient(135deg,#7ee8fa,#44c28f);">🎮 領取獎勵：進入 3D 小遊戲</button>
+    </div>
+  </div>
+</div>
+
+<!-- 3D 獎勵小遊戲頂部積分條 -->
+<div id="mg-hud">
+  <span id="mg-timer" style="color:#7ee8fa;">⏱️ 60秒</span>
+  <span id="mg-score" style="color:#ffd479;">⭐ 分數：0</span>
+  <span id="mg-combo" style="color:#ff9e7d;">🔥 連擊 x0</span>
+</div>
+
+<!-- 3D 獎勵小遊戲結算勳章彈窗 -->
+<div id="mg-result-modal" class="modal-backdrop" style="z-index:66;">
+  <div class="modal-card" style="text-align:center;">
+    <div id="mg-badge-title" class="modal-title" style="font-size:24px;">🏆 傳奇探索家</div>
+    <div id="mg-result-body" class="modal-body"></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+      <button id="mg-replay-btn" class="btn-primary" style="flex:1;min-width:160px;">🔄 再玩一次</button>
+      <button id="mg-exit-btn" class="hud-btn" style="flex:1;min-width:160px;padding:12px;">🚶 返回 3D 自由探索</button>
     </div>
   </div>
 </div>
@@ -2330,7 +2366,10 @@
       const json = await res.json();
       if (json.status === 'ok') {
         AudioEngine.playSuccess();
-        showMmAlert(`🎉 上傳成功！已配對【${json.seatLabel}】並送交給老師批閱（${json.updatedAt}）。`, true);
+        mmState.uploaded = true;
+        document.getElementById('mm-reward-btn').style.display = 'inline-block';
+        document.getElementById('mg-hud-btn').style.display = 'inline-block';
+        showMmAlert(`🎉 上傳成功！已配對【${json.seatLabel}】並送交批閱，獎勵 3D 小遊戲已解鎖！`, true);
       } else {
         showMmAlert('❌ 上傳失敗：' + (json.message || '未知錯誤'), false);
       }
@@ -2340,6 +2379,211 @@
       btn.disabled = false; btn.textContent = '☁️ 一鍵上傳給老師批閱';
     }
   });
+
+  // =========================================================================
+  // 7C. 3D 獎勵小遊戲：飛魚躍海／稻穗點擊大挑戰（60 秒積分＋跨年煙火秀）
+  // =========================================================================
+  const mg = {
+    active: false, timeLeft: 60, score: 0, combo: 0, maxCombo: 0,
+    spawnTimer: 0, fwTimer: 0, fwBurstCd: 0
+  };
+  const mgTargets = [];
+  for (let i = 0; i < 10; i++) mgTargets.push({ active: false, type: 'rice', x: 0, y: 0, z: 0, baseX: 0, age: 0, dur: 2.8 });
+  const fwParticles = [];
+  for (let i = 0; i < 90; i++) fwParticles.push({ active: false, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, life: 0, r: 1, g: 0.8, b: 0.3 });
+
+  function updateMgHUD() {
+    document.getElementById('mg-timer').textContent = `⏱️ ${Math.ceil(mg.timeLeft)}秒`;
+    document.getElementById('mg-score').textContent = `⭐ 分數：${mg.score}`;
+    document.getElementById('mg-combo').textContent = `🔥 連擊 x${mg.combo}`;
+  }
+
+  function spawnMgTarget() {
+    const slot = mgTargets.find((t) => !t.active);
+    if (!slot) return;
+    const isFish = Math.random() < 0.52;
+    slot.active = true;
+    slot.type = isFish ? 'fish' : 'rice';
+    slot.age = 0;
+    slot.dur = isFish ? 2.4 : 3.2;
+    if (isFish) {
+      slot.baseX = 6.2 + Math.random() * 6.5;
+      slot.z = -3.0 + Math.random() * 5.2;
+      slot.x = slot.baseX; slot.y = 0.2;
+    } else {
+      slot.baseX = -10.8 + Math.random() * 5.8;
+      slot.z = -1.2 + Math.random() * 3.8;
+      slot.x = slot.baseX; slot.y = 0.5;
+    }
+  }
+
+  function spawnFireworkBurst() {
+    const cx = -6 + Math.random() * 14, cy = 6.5 + Math.random() * 4.0, cz = -6 - Math.random() * 6;
+    const palettes = [[1.0, 0.85, 0.25], [0.4, 0.92, 1.0], [1.0, 0.42, 0.72], [0.55, 1.0, 0.45], [1.0, 0.58, 0.22]];
+    const col = palettes[Math.floor(Math.random() * palettes.length)];
+    let spawned = 0;
+    for (let i = 0; i < fwParticles.length && spawned < 24; i++) {
+      const p = fwParticles[i];
+      if (p.active) continue;
+      const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+      const spd = 2.2 + Math.random() * 3.2;
+      p.active = true; p.x = cx; p.y = cy; p.z = cz;
+      p.vx = Math.sin(ph) * Math.cos(th) * spd;
+      p.vy = Math.cos(ph) * spd + 1.2;
+      p.vz = Math.sin(ph) * Math.sin(th) * spd;
+      p.life = 1.4 + Math.random() * 0.6;
+      p.r = col[0]; p.g = col[1]; p.b = col[2];
+      spawned++;
+    }
+    AudioEngine.playTone(280 + Math.random() * 340, 0.22, 'triangle', 0.08);
+  }
+
+  function startMinigame() {
+    AudioEngine.playPortal();
+    document.getElementById('mindmap-overlay').classList.remove('show');
+    document.getElementById('mg-result-modal').classList.remove('show');
+    document.getElementById('dialogue-bar').classList.remove('show');
+    state.dialogueQueue = null; state.camFocusRole = null;
+    state.act = 1; state.sunPhase = 0.16; syncDayNightRoles();
+    state.px = 0.8; state.py = 3.2; state.pz = 11.2; state.yaw = 0.0; state.pitch = -0.18;
+    mg.active = true; mg.timeLeft = 60; mg.score = 0; mg.combo = 0; mg.maxCombo = 0;
+    mg.spawnTimer = 0.2; mg.fwTimer = 0;
+    mgTargets.forEach((t) => { t.active = false; });
+    fwParticles.forEach((p) => { p.active = false; });
+    for (let i = 0; i < 3; i++) spawnMgTarget();
+    document.getElementById('hud').style.display = 'none';
+    document.getElementById('joystick-zone').style.display = 'none';
+    document.getElementById('mg-hud').classList.add('show');
+    updateMgHUD();
+  }
+
+  function endMinigame() {
+    mg.active = false;
+    mgTargets.forEach((t) => { t.active = false; });
+    document.getElementById('mg-hud').classList.remove('show');
+    // 切換星空並施放課本 P.78 跨年煙火秀！
+    state.sunPhase = 0.78; state.pitch = 0.14;
+    mg.fwTimer = 9.0; mg.fwBurstCd = 0.1;
+    spawnFireworkBurst();
+    AudioEngine.playSuccess();
+
+    let badge = '🌾 家鄉見習生';
+    if (mg.score >= 300) badge = '🏆 傳奇探索家';
+    else if (mg.score >= 150) badge = '🐟 作息達人';
+    document.getElementById('mg-badge-title').textContent = badge;
+    document.getElementById('mg-result-body').innerHTML =
+      `你在 60 秒內獲得 <strong>${mg.score} 分</strong>（最高連擊 <strong>x${mg.maxCombo}</strong>）！<br>抬頭欣賞 3D 夜空綻放的<strong>跨年煙火秀（課本 P.78）</strong>，恭喜完成本單元學習與獎勵挑戰！`;
+    document.getElementById('mg-result-modal').classList.add('show');
+  }
+
+  function exitMinigame() {
+    mg.active = false; mg.fwTimer = 0;
+    document.getElementById('mg-result-modal').classList.remove('show');
+    document.getElementById('mg-hud').classList.remove('show');
+    document.getElementById('hud').style.display = 'flex';
+    document.getElementById('joystick-zone').style.display = 'flex';
+    state.px = 0; state.py = 1.20; state.pz = 6.5; state.pitch = -0.04;
+    updateHUD();
+  }
+
+  function projectToScreen(wx, wy, wz) {
+    const cx = matVP[0]*wx + matVP[4]*wy + matVP[8]*wz + matVP[12];
+    const cy = matVP[1]*wx + matVP[5]*wy + matVP[9]*wz + matVP[13];
+    const cw = matVP[3]*wx + matVP[7]*wy + matVP[11]*wz + matVP[15];
+    if (cw <= 0.05) return null;
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: rect.left + (cx / cw * 0.5 + 0.5) * rect.width,
+      y: rect.top  + (-cy / cw * 0.5 + 0.5) * rect.height
+    };
+  }
+
+  function spawnScorePopup(sx, sy, txt) {
+    const el = document.createElement('div');
+    el.className = 'mg-pop'; el.textContent = txt;
+    el.style.left = sx + 'px'; el.style.top = sy + 'px';
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 760);
+  }
+
+  function handleMinigameTap(clientX, clientY) {
+    if (!mg.active) return false;
+    let best = null, bestD = 76;
+    for (const t of mgTargets) {
+      if (!t.active) continue;
+      const sc = projectToScreen(t.x, t.y, t.z);
+      if (!sc) continue;
+      const d = Math.hypot(sc.x - clientX, sc.y - clientY);
+      if (d < bestD) { bestD = d; best = { t, sc }; }
+    }
+    if (best) {
+      best.t.active = false;
+      mg.combo++;
+      if (mg.combo > mg.maxCombo) mg.maxCombo = mg.combo;
+      const pts = (best.t.type === 'fish' ? 20 : 10) + (mg.combo >= 3 ? 5 : 0);
+      mg.score += pts;
+      AudioEngine.playTone(540 + Math.min(mg.combo, 8) * 55, 0.12, 'triangle', 0.09);
+      spawnScorePopup(best.sc.x, best.sc.y, `+${pts} ${best.t.type === 'fish' ? '🐟' : '🌾'}${mg.combo >= 3 ? ' x' + mg.combo : ''}`);
+      updateMgHUD();
+      return true;
+    } else {
+      mg.combo = 0;
+      updateMgHUD();
+      return false;
+    }
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (mg.active) handleMinigameTap(e.clientX, e.clientY);
+  });
+
+  function updateAndDrawMinigame(dt, time) {
+    if (mg.active) {
+      mg.timeLeft -= dt;
+      if (mg.timeLeft <= 0) { mg.timeLeft = 0; updateMgHUD(); endMinigame(); }
+      else {
+        updateMgHUD();
+        mg.spawnTimer -= dt;
+        if (mg.spawnTimer <= 0) { spawnMgTarget(); mg.spawnTimer = 0.72; }
+        for (const t of mgTargets) {
+          if (!t.active) continue;
+          t.age += dt;
+          if (t.age >= t.dur) { t.active = false; mg.combo = 0; continue; }
+          const f = t.age / t.dur;
+          if (t.type === 'fish') {
+            t.x = t.baseX + (f - 0.5) * 3.0;
+            t.y = 0.3 + Math.sin(f * Math.PI) * 3.2;
+            const pitch = Math.cos(f * Math.PI) * 0.85;
+            drawMesh(sphMesh, t.x, t.y, t.z, 0, 0, pitch, 0.78, 0.24, 0.22, 0.72, 0.88, 1.0, 17, 0);
+            drawMesh(boxMesh, t.x, t.y + 0.05, t.z, 0.2, 0, pitch, 0.26, 0.05, 0.75, 0.82, 0.94, 1.0, 6, 0);
+          } else {
+            t.y = 0.7 + Math.sin(f * Math.PI) * 1.1;
+            drawMesh(coneMesh, t.x, t.y, t.z, 0, time * 2.5, 0, 0.58, 1.15, 0.58, 1.0, 0.84, 0.24, 6, 0);
+            drawMesh(sphMesh, t.x, t.y + 0.65, t.z, 0, 0, 0, 0.34, 0.34, 0.34, 1.0, 0.92, 0.45, 6, 0);
+          }
+        }
+      }
+    }
+    if (mg.fwTimer > 0) {
+      mg.fwTimer -= dt;
+      mg.fwBurstCd -= dt;
+      if (mg.fwBurstCd <= 0 && mg.fwTimer > 1.2) { spawnFireworkBurst(); mg.fwBurstCd = 0.85; }
+      for (const p of fwParticles) {
+        if (!p.active) continue;
+        p.life -= dt;
+        if (p.life <= 0) { p.active = false; continue; }
+        p.vy -= 2.8 * dt;
+        p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt;
+        const sz = Math.max(0.08, p.life * 0.22);
+        drawMesh(sphMesh, p.x, p.y, p.z, 0, 0, 0, sz, sz, sz, p.r, p.g, p.b, 6, 0);
+      }
+    }
+  }
+
+  document.getElementById('mm-reward-btn').addEventListener('click', startMinigame);
+  document.getElementById('mg-hud-btn').addEventListener('click', startMinigame);
+  document.getElementById('mg-replay-btn').addEventListener('click', startMinigame);
+  document.getElementById('mg-exit-btn').addEventListener('click', exitMinigame);
 
   document.getElementById('start-btn').addEventListener('click', () => {
     AudioEngine.init(); AudioEngine.playClick(); state.started = true;
@@ -2383,7 +2627,7 @@
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; }
     gl.viewport(0, 0, w, h);
 
-    if (state.started && !state.dialogueQueue) {
+    if (state.started && !state.dialogueQueue && !mg.active && mg.fwTimer <= 0) {
       let mx = joyX, mz = joyY;
       if (keys['KeyW'] || keys['ArrowUp']) mz -= 1; if (keys['KeyS'] || keys['ArrowDown']) mz += 1;
       if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1; if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
@@ -2436,6 +2680,7 @@
     else drawAct3Scene(t);
     drawGuidePathAndBeacons(state.act, t);
     drawSharedMountains();
+    updateAndDrawMinigame(dt, t);
   }
   requestAnimationFrame(loop);
 
@@ -2445,6 +2690,9 @@
     openTimeline: () => openTimelineModal(),
     openPlanner: () => document.getElementById('planner-modal').classList.add('show'),
     openMindmap: () => openMindmapWorkspace(),
+    startMinigame: () => startMinigame(),
+    endMinigame: () => endMinigame(),
+    getMgState: () => ({ active: mg.active, score: mg.score, combo: mg.combo, fwTimer: mg.fwTimer, targets: mgTargets.filter(t => t.active).map(t => ({ type: t.type, sc: projectToScreen(t.x, t.y, t.z) })) }),
     focusStation: (id) => {
       const st = STATIONS[id]; if (!st) return;
       state.px = st.viewX || st.x; state.pz = st.viewZ || (st.z + 3.8);
