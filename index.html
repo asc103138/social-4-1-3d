@@ -49,9 +49,23 @@
     border-left: 4px solid #f5b951; padding: 12px 16px; border-radius: 0 12px 12px 0; text-align: left;
   }
   .launch-controls {
-    font-size: 13px; color: #bfd0ea; margin-bottom: 18px; line-height: 1.65;
+    font-size: 13px; color: #bfd0ea; margin-bottom: 14px; line-height: 1.65;
     background: rgba(255, 255, 255, 0.05); padding: 8px 14px; border-radius: 10px;
   }
+  .resume-box {
+    max-width: 580px; width: 100%; margin-bottom: 16px;
+    background: rgba(20, 34, 58, 0.86); border: 1.5px solid rgba(126, 232, 250, 0.45);
+    border-radius: 14px; padding: 12px 14px; text-align: left;
+  }
+  .resume-title { font-size: 14px; font-weight: 800; color: #7ee8fa; margin-bottom: 8px; }
+  .resume-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .resume-input {
+    flex: 1; min-width: 170px; padding: 8px 12px; border-radius: 999px;
+    border: 1px solid rgba(255, 212, 121, 0.5); background: #0a1220; color: #fff;
+    font-size: 14px; user-select: text; -webkit-user-select: text; touch-action: auto;
+  }
+  #resume-status { font-size: 13px; color: #ffe5a3; margin-top: 8px; line-height: 1.5; min-height: 18px; }
+  #resume-actions { display: none; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
   .btn-primary {
     cursor: pointer; border: none; padding: 12px 28px; font-size: 16px; font-weight: 700;
     letter-spacing: 1.5px; color: #1f1408;
@@ -332,6 +346,18 @@
     📱 <strong>平板觸控</strong>：左下角搖桿移動・右半螢幕滑動轉視角・對準物件點擊互動<br>
     💻 <strong>電腦鍵鼠</strong>：<code>WASD</code> 移動・<code>Shift</code> 加速・滑鼠拖曳轉視角・<code>空白鍵 / E</code> 互動
   </div>
+  <div class="resume-box">
+    <div class="resume-title">📌 延續上一堂課進度（跨平板／本機通用）</div>
+    <div class="resume-row">
+      <input id="launch-student-id" class="resume-input" type="text" placeholder="輸入座號或學號（例如 5 或 40305）">
+      <button id="resume-load-btn" class="hud-btn" style="border-color:#7ee8fa;color:#7ee8fa;">🔄 讀取上一堂紀錄</button>
+    </div>
+    <div id="resume-status">第一次上課直接點下方橘色按鈕即可；已有上一堂紀錄請先輸入座號讀取！</div>
+    <div id="resume-actions">
+      <button id="resume-game-btn" class="btn-primary" style="display:none;background:linear-gradient(135deg,#7ee8fa,#44c28f);padding:9px 18px;font-size:14.5px;">🎮 直接遊玩 3D 獎勵小遊戲</button>
+      <button id="resume-mm-btn" class="btn-primary" style="display:none;padding:9px 18px;font-size:14.5px;">🧠 繼續完成上一堂心智圖</button>
+    </div>
+  </div>
   <button id="start-btn" class="btn-primary">進入第 1 幕：傳統的生活作息</button>
 </div>
 
@@ -496,7 +522,8 @@
     <div class="mm-upload-group">
       <button id="mm-gas-cfg-btn" class="mm-btn" title="設定 GAS 部署網址">⚙️ GAS 網址</button>
       <input id="mm-student-id" class="mm-id-input" type="text" placeholder="輸入學號或座號 (如 40305)">
-      <button id="mm-upload-btn" class="mm-btn primary" disabled>☁️ 一鍵上傳給老師批閱</button>
+      <button id="mm-save-draft-btn" class="mm-btn" style="border-color:#7ee8fa;color:#7ee8fa;">💾 暫存目前進度</button>
+      <button id="mm-upload-btn" class="mm-btn primary" disabled>☁️ 完成上傳並解鎖小遊戲</button>
       <button id="mm-reward-btn" class="mm-btn primary" style="display:none;background:linear-gradient(135deg,#7ee8fa,#44c28f);">🎮 領取獎勵：進入 3D 小遊戲</button>
     </div>
   </div>
@@ -2245,6 +2272,9 @@
       mmState.answers[n.id] = raw;
       mmState.correct[n.id] = true;
       showMmAlert(`✅ 正確！「${raw}」符合課本 ${n.page} 用詞！`, true);
+      const curSid = document.getElementById('mm-student-id').value.trim();
+      saveLocalProgress(curSid);
+      if (curSid) syncProgressToGas(curSid, true);
     } else {
       AudioEngine.playWrong();
       mmState.wrongCount++;
@@ -2367,6 +2397,7 @@
       if (json.status === 'ok') {
         AudioEngine.playSuccess();
         mmState.uploaded = true;
+        saveLocalProgress(sid);
         document.getElementById('mm-reward-btn').style.display = 'inline-block';
         document.getElementById('mg-hud-btn').style.display = 'inline-block';
         showMmAlert(`🎉 上傳成功！已配對【${json.seatLabel}】並送交批閱，獎勵 3D 小遊戲已解鎖！`, true);
@@ -2378,6 +2409,186 @@
     } finally {
       btn.disabled = false; btn.textContent = '☁️ 一鍵上傳給老師批閱';
     }
+  });
+
+  // =========================================================================
+  // 7B-2. 跨堂課紀錄存取（雲端 GAS + 本機 localStorage 雙軌備援）
+  // =========================================================================
+  function normStudentKey(raw) {
+    const s = String(raw || '').trim().toLowerCase().replace(/@st\.tc\.edu\.tw$/i, '');
+    if (/^\d{1,2}$/.test(s)) return '403' + ('0' + s).slice(-2);
+    return s;
+  }
+
+  function saveLocalProgress(sid) {
+    const done = Object.values(mmState.correct).filter(Boolean).length;
+    const payload = {
+      userId: sid || '',
+      completedCount: done,
+      wrongCount: mmState.wrongCount,
+      answers: mmState.answers,
+      uploaded: !!mmState.uploaded,
+      updatedAt: new Date().toLocaleString('zh-TW')
+    };
+    try {
+      localStorage.setItem('social41_progress_latest', JSON.stringify(payload));
+      if (sid) {
+        localStorage.setItem('social41_last_id', sid);
+        localStorage.setItem('social41_progress_' + normStudentKey(sid), JSON.stringify(payload));
+      }
+    } catch (e) {}
+  }
+
+  async function syncProgressToGas(sid, silent) {
+    const url = getGasUrl();
+    if (!url || !sid) return null;
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          action: 'submit',
+          userId: sid,
+          completedCount: Object.values(mmState.correct).filter(Boolean).length,
+          wrongCount: mmState.wrongCount,
+          answers: mmState.answers
+        })
+      });
+      const json = await res.json();
+      if (!silent && json.status === 'ok') {
+        AudioEngine.playSuccess();
+        showMmAlert(`💾 已暫存【${json.seatLabel}】進度（${Object.values(mmState.correct).filter(Boolean).length}/12），下堂課輸入座號即可接續！`, true);
+      }
+      return json;
+    } catch (err) {
+      if (!silent) showMmAlert('⚠️ 雲端暫存連線失敗，已改存於本機裝置（localStorage）。', false);
+      return null;
+    }
+  }
+
+  function applyLoadedRecord(rec, sidInput) {
+    if (!document.getElementById('mm-nodes-layer').children.length) buildMindmapNodes();
+    mmState.answers = {}; mmState.correct = {};
+    mmState.wrongCount = Number(rec.wrongCount || 0);
+    const ansObj = rec.answers || {};
+    MINDMAP_NODES.forEach((n) => {
+      const inp = document.getElementById('mm-in-' + n.id);
+      const card = document.getElementById('mm-card-' + n.id);
+      const val = ansObj[n.id];
+      if (val && n.accept.some((a) => normTextbook(a) === normTextbook(val))) {
+        mmState.answers[n.id] = val;
+        mmState.correct[n.id] = true;
+        if (inp) inp.value = val;
+        if (card) { card.classList.remove('wrong'); card.classList.add('correct'); }
+      } else {
+        if (inp) inp.value = '';
+        if (card) card.classList.remove('correct', 'wrong');
+      }
+    });
+    updateMindmapProgress();
+
+    const done = Object.values(mmState.correct).filter(Boolean).length;
+    const sid = sidInput || rec.userId || '';
+    if (sid) {
+      document.getElementById('mm-student-id').value = sid;
+      document.getElementById('launch-student-id').value = sid;
+    }
+    const label = rec.seatLabel || sid || '同學';
+    const actWrap = document.getElementById('resume-actions');
+    const gameBtn = document.getElementById('resume-game-btn');
+    const mmBtn = document.getElementById('resume-mm-btn');
+    const stEl = document.getElementById('resume-status');
+    actWrap.style.display = 'flex';
+    document.getElementById('mm-hud-btn').style.display = 'inline-block';
+
+    if (done >= MINDMAP_NODES.length) {
+      mmState.uploaded = true;
+      document.getElementById('mm-reward-btn').style.display = 'inline-block';
+      document.getElementById('mg-hud-btn').style.display = 'inline-block';
+      gameBtn.style.display = 'inline-block';
+      mmBtn.style.display = 'inline-block';
+      mmBtn.textContent = '🧠 檢視我的心智圖（12/12）';
+      stEl.innerHTML = `🎉 歡迎回來 <strong>${label}</strong>！上一堂已完成心智圖（12/12），可直接進入 <strong>3D 獎勵小遊戲</strong>！`;
+    } else {
+      gameBtn.style.display = 'none';
+      mmBtn.style.display = 'inline-block';
+      mmBtn.textContent = `🧠 繼續完成上一堂心智圖（目前 ${done}/12）`;
+      stEl.innerHTML = `📌 已載入 <strong>${label}</strong> 上一堂紀錄（完成 ${done}/12 格），點下方按鈕直接接續製作！`;
+    }
+  }
+
+  function matchStudentRecord(records, rawInput) {
+    const raw = String(rawInput || '').trim().toLowerCase().replace(/@st\.tc\.edu\.tw$/i, '');
+    const key = normStudentKey(raw);
+    const pad2 = /^\d{1,2}$/.test(raw) ? ('0' + raw).slice(-2) + '號' : '';
+    return records.find((r) => {
+      const uid = String(r.userId || '').trim().toLowerCase().replace(/@st\.tc\.edu\.tw$/i, '');
+      const lbl = String(r.seatLabel || '').toLowerCase();
+      return uid === raw || normStudentKey(uid) === key || lbl.includes('(' + key + ')') || (pad2 && lbl.includes(pad2));
+    }) || null;
+  }
+
+  async function loadStudentProgress() {
+    const sid = document.getElementById('launch-student-id').value.trim();
+    const stEl = document.getElementById('resume-status');
+    if (!sid) { stEl.textContent = '⚠️ 請先輸入你的座號或學號（例如 5 或 40305）！'; return; }
+    stEl.textContent = '⏳ 正在查詢上一堂課的雲端與本機紀錄...';
+
+    let bestRec = null;
+    try {
+      const localRaw = localStorage.getItem('social41_progress_' + normStudentKey(sid));
+      if (localRaw) bestRec = JSON.parse(localRaw);
+    } catch (e) {}
+
+    const url = getGasUrl();
+    if (url) {
+      try {
+        const res = await fetch(url + (url.includes('?') ? '&' : '?') + 'action=list');
+        const json = await res.json();
+        if (json.status === 'ok' && Array.isArray(json.records)) {
+          const cloudRec = matchStudentRecord(json.records, sid);
+          if (cloudRec && (!bestRec || Number(cloudRec.completedCount || 0) >= Number(bestRec.completedCount || 0))) {
+            bestRec = cloudRec;
+          }
+        }
+      } catch (e) {}
+    }
+
+    if (bestRec && Object.keys(bestRec.answers || {}).length > 0) {
+      AudioEngine.playSuccess();
+      applyLoadedRecord(bestRec, sid);
+    } else {
+      document.getElementById('mm-student-id').value = sid;
+      document.getElementById('resume-actions').style.display = 'none';
+      stEl.textContent = `ℹ️ 查無「${sid}」上一堂的心智圖紀錄，請點下方橘色按鈕從第 1 幕開始探索！`;
+    }
+  }
+
+  // 自動帶入本機上次使用的座號
+  try {
+    const savedId = localStorage.getItem('social41_last_id');
+    if (savedId) {
+      document.getElementById('launch-student-id').value = savedId;
+      document.getElementById('mm-student-id').value = savedId;
+    }
+  } catch (e) {}
+
+  document.getElementById('resume-load-btn').addEventListener('click', () => { AudioEngine.init(); loadStudentProgress(); });
+  document.getElementById('resume-game-btn').addEventListener('click', () => {
+    AudioEngine.init(); state.started = true;
+    document.getElementById('launch-screen').classList.add('hidden');
+    startMinigame();
+  });
+  document.getElementById('resume-mm-btn').addEventListener('click', () => {
+    AudioEngine.init(); state.started = true;
+    document.getElementById('launch-screen').classList.add('hidden');
+    openMindmapWorkspace();
+  });
+  document.getElementById('mm-save-draft-btn').addEventListener('click', () => {
+    const sid = document.getElementById('mm-student-id').value.trim();
+    if (!sid) { showMmAlert('⚠️ 請先輸入你的學號或座號（例如 5 或 40305）再暫存！', false); return; }
+    saveLocalProgress(sid);
+    syncProgressToGas(sid, false);
   });
 
   // =========================================================================
@@ -2693,6 +2904,7 @@
     startMinigame: () => startMinigame(),
     endMinigame: () => endMinigame(),
     getMgState: () => ({ active: mg.active, score: mg.score, combo: mg.combo, fwTimer: mg.fwTimer, targets: mgTargets.filter(t => t.active).map(t => ({ type: t.type, sc: projectToScreen(t.x, t.y, t.z) })) }),
+    applyTestRecord: (rec, sid) => applyLoadedRecord(rec, sid),
     focusStation: (id) => {
       const st = STATIONS[id]; if (!st) return;
       state.px = st.viewX || st.x; state.pz = st.viewZ || (st.z + 3.8);
